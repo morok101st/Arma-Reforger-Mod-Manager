@@ -1,3 +1,4 @@
+import { BrandLogo } from "./BrandLogo";
 import React from "react";
 
 export function AuthFrame({ title, subtitle, children }: { title: string; subtitle: string; children?: React.ReactNode }) {
@@ -5,7 +6,7 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
     <main className="auth-shell">
       <section className="auth-card">
         <header className="auth-heading">
-          <img className="app-logo app-logo-auth" src="/icon.png" alt="ARMM" />
+          <BrandLogo className="app-logo app-logo-auth" label="ARMM" />
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </header>

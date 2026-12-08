@@ -2,3 +2,5 @@ docker-compose.yml
 .env
 DESIGN.md
 PRODUCT.md
+
+/.local/

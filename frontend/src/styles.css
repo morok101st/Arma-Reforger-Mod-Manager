@@ -2128,7 +2128,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   z-index: 21;
 }
 .navigation-brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-.navigation-brand img { width: 36px; height: 36px; }
+.navigation-brand .brand-logo { width: 36px; height: 36px; }
 .navigation-brand strong { font-size: 18px; letter-spacing: 0.04em; }
 .app-navigation nav { display: flex; gap: 8px; }
 .app-navigation nav button, .account-menu button, .account-menu summary {
@@ -3063,3 +3063,35 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 .sync-wizard-summary dt { padding-inline-end: 16px; }
 .sync-wizard-summary dt { color: var(--md-sys-color-on-surface-variant); }
 .sync-wizard-summary dd { margin: 0; overflow-wrap: anywhere; }
+
+.brand-logo { flex: 0 0 auto; }
+.brand-logo-mask { mask-type: alpha; }
+.brand-logo-sheen { opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-logo-tile { animation: brand-logo-stack 490ms backwards; }
+  .brand-logo-stack > g:nth-child(2) > .brand-logo-tile { animation-delay: 155ms; }
+  .brand-logo-stack > g:nth-child(3) > .brand-logo-tile { animation-delay: 310ms; }
+  .brand-logo-gear {
+    transform-origin: 482px 212px;
+    animation: brand-logo-turn 620ms cubic-bezier(.32, .08, .28, 1) 410ms;
+  }
+  .brand-logo-sheen { animation: brand-logo-reflect 530ms ease-in-out 1030ms; }
+}
+
+@keyframes brand-logo-stack {
+  0% { transform: translate(18px, -150px); opacity: 0; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  74% { transform: translateY(7px); opacity: 1; animation-timing-function: ease-out; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes brand-logo-turn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes brand-logo-reflect {
+  0% { transform: translateX(325px); opacity: 0; }
+  22%, 78% { opacity: .68; }
+  100% { transform: translateX(1090px); opacity: 0; }
+}
