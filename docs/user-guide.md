@@ -1,6 +1,6 @@
 # User guide
 
-This guide describes the **1.1.0** interface. See the [release notes](releases/1.1.0.md). Screenshots use fictional [demonstration data](screenshots.md).
+This guide describes the **1.1.1** interface. See the [release notes](releases/1.1.1.md). Screenshots use fictional [demonstration data](screenshots.md).
 
 ## ARMM version and release updates
 
@@ -47,7 +47,7 @@ Child modsets show **Child mods first** below search. It is enabled by default: 
 
 ## Export order and activity
 
-Open **Overview → Export order** and move entries top/up/down/bottom. Positions **1, 2, 3…** show the final export sequence; changes save automatically. Existing orders are preserved, including previous name/ID tie-breaks. Only mods with installed versions are exported. Browser sorting does not alter export order. Child modsets can follow the parent order and insert local mods, or keep an independent order; see [parent/child modsets](parent-child-modsets.md).
+Open **Overview → Export order** and drag the grip next to a position on desktop, or use the top, up, down and bottom buttons. Positions **1, 2, 3…** show the final export sequence; changes save automatically. Existing orders are preserved, including previous name/ID tie-breaks. Only mods with installed versions are exported. Browser sorting does not alter export order. Child modsets can follow the parent order and insert local mods, or keep an independent order; see [parent/child modsets](parent-child-modsets.md).
 
 The overview **Changelog** records changes in this modset, such as add/remove/version edits, and supports paging. It is separate from a mod's version changelog and the administrator's central audit log. Both overview sections start collapsed.
 
