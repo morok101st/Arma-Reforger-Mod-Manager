@@ -1,8 +1,9 @@
 import React from "react";
 import type { Mod } from "../types";
 
-export function ModSelectionConnector({ visibleMods }: { visibleMods: Mod[] }) {
+export function ModSelectionConnector({ visibleMods, selectedModId }: { visibleMods: Mod[]; selectedModId: string }) {
   const pathRef = React.useRef<SVGPathElement>(null);
+  const position = React.useRef<{ modId: string; x: number; y: number } | null>(null);
 
   React.useLayoutEffect(() => {
     const path = pathRef.current;
@@ -16,6 +17,7 @@ export function ModSelectionConnector({ visibleMods }: { visibleMods: Mod[] }) {
 
     const desktop = window.matchMedia("(width > 900px)");
     let frame = 0;
+    let motion: Animation | undefined;
     const draw = () => {
       frame = 0;
       const from = row.getBoundingClientRect();
@@ -29,13 +31,26 @@ export function ModSelectionConnector({ visibleMods }: { visibleMods: Mod[] }) {
       const bottom = Math.min(target.bottom - 8, viewportBounds.bottom - 8);
       if (!desktop.matches || y < listBounds.top || y > listBounds.bottom || bracketX <= x
         || top > bottom || y < top || y > bottom) {
+        motion?.cancel();
+        position.current = null;
         path.removeAttribute("d");
         return;
       }
       if (!bracket.style.getPropertyValue("--bracket-opening")) {
         bracket.style.setProperty("--bracket-opening", `${100 * (y - target.top) / target.height}%`);
       }
+      const previous = position.current;
+      if (motion && previous && (previous.x !== x || previous.y !== y)) motion.cancel();
       path.setAttribute("d", `M ${x} ${y} H ${bracketX}`);
+      position.current = { modId: selectedModId, x, y };
+      if (previous && previous.modId !== selectedModId && Math.abs(previous.x - x) < 1
+        && previous.y >= Math.max(top, listBounds.top) && previous.y <= Math.min(bottom, listBounds.bottom)
+        && Math.abs(previous.y - y) > 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        motion = path.animate(
+          [{ transform: `translateY(${previous.y - y}px)` }, { transform: "translateY(0)" }],
+          { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" },
+        );
+      }
     };
 
     function schedule() {
@@ -52,9 +67,10 @@ export function ModSelectionConnector({ visibleMods }: { visibleMods: Mod[] }) {
       window.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
       cancelAnimationFrame(frame);
+      motion?.cancel();
       path.removeAttribute("d");
     };
-  }, [visibleMods]);
+  }, [selectedModId, visibleMods]);
 
   return <svg className="mod-selection-connector" aria-hidden="true"><path ref={pathRef} pathLength={1} /></svg>;
 }

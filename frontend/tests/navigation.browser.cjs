@@ -20,6 +20,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       signedIn = true,
       role = "admin";
     const jobs = new Map();
+    const latestVersions = new Map();
+    const installedVersions = new Map();
     const added = new Map(),
       removed = new Set();
     page.on("pageerror", (e) => errors.push(e.message));
@@ -46,8 +48,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
     const mod = (id, set) => ({
       id,
       name: `${set === 1 ? "Operations" : "Reserve"} ${id}`,
-      current_version: "1.0",
-      latest_version: "2.0",
+      current_version: installedVersions.get(`${set}:${id}`) ?? "1.0",
+      latest_version: latestVersions.get(`${set}:${id}`) ?? "2.0",
       status: "UPDATE_AVAILABLE",
       dependencies: [],
       dependents: [],
@@ -140,6 +142,10 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       } else if (path === "/mods" && method === "POST") {
         data = mod(req.postDataJSON().id, set);
         added.set(`${set}:${data.id}`, data);
+      } else if (path.startsWith("/mods/") && method === "PATCH") {
+        const id = path.split("/")[2];
+        installedVersions.set(`${set}:${id}`, req.postDataJSON().current_version);
+        data = mod(id, set);
       } else if (path.startsWith("/mods/") && method === "DELETE") {
         removed.add(`${set}:${path.split("/")[2]}`);
         data = {};
@@ -165,8 +171,15 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       failures,
       requests,
       errors,
-      finishRefresh(set, id, state) {
+      addAttentionFixtures() {
+        for (let index = 1; index <= 6; index++) {
+          const id = `EXTRA${index}`;
+          added.set(`1:${id}`, { ...mod(id, 1), status: "UNKNOWN", latest_version: null });
+        }
+      },
+      finishRefresh(set, id, state, latest) {
         const key = `${set}:${id}`;
+        if (latest) latestVersions.set(key, latest);
         jobs.set(key, { ...jobs.get(key), state, completed_at: new Date().toISOString(), error: state === "failed" ? "Interrupted" : null });
       },
       hold(key) {
@@ -314,19 +327,91 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await page.getByPlaceholder("Name or Workshop ID").fill("DEF");
       await page.waitForFunction(() => !document.querySelector(".mod-selection-connector path")?.hasAttribute("d"));
     });
+    await test("connector moves on selection and Workspace actions acknowledge filter and copy", async ({ page, start }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => { window.copiedText = text; } } });
+        const animate = Element.prototype.animate;
+        window.workspaceAnimations = [];
+        Element.prototype.animate = function (frames, options) {
+          if (this.matches(".mod-selection-connector path, .browser-active-filter")) {
+            window.workspaceAnimations.push(this.matches("path") ? "connector" : "filter");
+          }
+          return animate.call(this, frames, options);
+        };
+      });
+      await start("?modset=1&mod=ABC");
+      const path = page.locator(".mod-selection-connector path");
+      await page.waitForFunction(() => document.querySelector(".mod-selection-connector path")?.hasAttribute("d"));
+      await page.getByRole("button", { name: /Operations DEF/ }).click();
+      await page.waitForFunction(() => window.workspaceAnimations.includes("connector"));
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.getByRole("button", { name: /Operations ABC/ }).click();
+      await page.getByRole("heading", { name: "Operations ABC", exact: true }).waitFor();
+      assert.equal(await path.evaluate(el => el.getAnimations().length), 0);
+      await page.getByRole("button", { name: "Copy Workshop ID", exact: true }).click();
+      await page.getByRole("button", { name: "Copy Workshop ID", exact: true }).locator(".copy-confirmation-icon").waitFor();
+      assert.equal(await page.evaluate(() => window.copiedText), "ABC");
+      const copyJson = page.getByRole("button", { name: "Copy JSON", exact: true });
+      await copyJson.click();
+      await copyJson.locator(".copy-confirmation-icon").waitFor();
+      assert.equal(await page.evaluate(() => JSON.parse(window.copiedText).modId), "ABC");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.getByRole("button", { name: "Back to overview", exact: true }).click();
+      await page.getByRole("button", { name: /^Update available/ }).click();
+      await page.getByRole("button", { name: "Clear filter: Update available", exact: true }).waitFor();
+      await page.waitForFunction(() => window.workspaceAnimations.includes("filter"));
+    });
+    await test("mobile overview prioritizes statuses and shows the full attention list", async (f) => {
+      const p = f.page;
+      f.addAttentionFixtures();
+      await p.setViewportSize({ width: 320, height: 720 });
+      await f.start("?modset=1");
+      const health = p.locator(".version-health-card");
+      await health.waitFor();
+      const bounds = await health.boundingBox();
+      assert(bounds.y + bounds.height <= 720);
+      assert((await p.locator(".dashboard-stats").boundingBox()).y > bounds.y);
+      assert.equal(await health.getByRole("button").count(), 4);
+      const attention = p.locator(".priority-card");
+      assert.equal(await attention.locator(".compact-list button").count(), 6);
+      await attention.getByRole("button", { name: "Show all 8 mods", exact: true }).click();
+      assert.equal(await attention.locator(".compact-list button").count(), 8);
+      await attention.getByRole("button", { name: "Show fewer", exact: true }).click();
+      assert.equal(await attention.locator(".compact-list button").count(), 6);
+      await p.getByRole("button", { name: "Open mod list", exact: true }).click();
+      await p.getByLabel("Search mods").fill("ABC");
+      await p.getByRole("button", { name: "Close mod list", exact: true }).first().click();
+      await health.getByRole("button", { name: /^Update available/ }).click();
+      assert.equal(await p.getByLabel("Search mods").inputValue(), "ABC");
+      assert.equal(await p.locator(".mod-row").count(), 1);
+      await p.locator(".mod-row").click();
+      await p.locator(".mod-version-section").getByRole("button", { name: "Check updates", exact: true }).waitFor();
+      await p.locator(".mod-detail-footer").getByRole("button", { name: "Remove mod", exact: true }).waitFor();
+      assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await p.setViewportSize({ width: 1440, height: 900 });
+      const heading = p.locator(".mod-detail-header");
+      await heading.getByRole("button", { name: "Check updates", exact: true }).waitFor();
+      await heading.getByRole("button", { name: "Remove mod", exact: true }).waitFor();
+      assert.equal(await p.locator(".mod-detail-footer").count(), 0);
+      await p.getByRole("button", { name: "Back to overview", exact: true }).click();
+      await health.waitFor();
+      assert((await p.locator(".dashboard-stats").boundingBox()).y < (await health.boundingBox()).y);
+      assert.equal(await attention.getByRole("button", { name: "Show all 8 mods", exact: true }).count(), 0);
+    });
     await test("refresh survives reload and second tab, completes and retries after interruption", async (f) => {
       const p = f.page;
       await f.start("?modset=1&mod=ABC");
-      const refresh = p.getByRole("button", { name: "Refresh mod", exact: true });
+      const refresh = p.getByRole("button", { name: "Check updates", exact: true });
       await refresh.click();
-      await p.getByRole("button", { name: "Checking mod for updates", exact: true }).waitFor();
+      await p.getByRole("button", { name: "Checking…", exact: true }).waitFor();
       await p.reload();
-      const checking = p.getByRole("button", { name: "Checking mod for updates", exact: true });
+      const checking = p.getByRole("button", { name: "Checking…", exact: true });
       await checking.waitFor();
       assert.equal(await checking.isDisabled(), true);
       const second = await f.context.newPage();
       await second.goto(p.url());
-      const secondChecking = second.getByRole("button", { name: "Checking mod for updates", exact: true });
+      const secondChecking = second.getByRole("button", { name: "Checking…", exact: true });
       await secondChecking.waitFor();
       assert.equal(await secondChecking.isDisabled(), true);
       assert.equal(f.requests.filter(r => r.path.endsWith("/refresh-job")).length, 1);
@@ -344,13 +429,52 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await checking.waitFor();
       await second.close();
     });
+    await test("the version editor offers one action for the latest version or a pending selection", async (f) => {
+      const p = f.page;
+      await f.start("?modset=1&mod=ABC");
+      const editor = p.locator(".version-editor");
+      const latest = editor.getByRole("button", { name: "Set to latest", exact: true });
+      const save = editor.getByRole("button", { name: "Save version", exact: true });
+      const version = editor.getByRole("combobox", { name: "Installed version", exact: true });
+      await latest.waitFor();
+      assert.equal(await save.count(), 0);
+      await version.click();
+      await p.getByRole("option", { name: "No installed version", exact: true }).click();
+      await save.waitFor();
+      assert.equal(await latest.count(), 0);
+      await version.click();
+      await p.getByRole("option", { name: "1.0 (Installed)", exact: true }).click();
+      await latest.click();
+      await p.locator(".mod-version-comparison > div").first().getByText("2.0", { exact: true }).waitFor();
+      assert.equal(await p.locator(".mod-version-comparison > div").first().locator("strong").textContent(), "2.0");
+    });
+    await test("changed Workshop version is highlighted and a saved version gets a scoped confirmation", async (f) => {
+      const p = f.page;
+      await p.emulateMedia({ reducedMotion: "reduce" });
+      await f.start("?modset=1&mod=ABC");
+      await p.getByRole("button", { name: "Check updates", exact: true }).click();
+      await p.getByRole("button", { name: "Checking…", exact: true }).waitFor();
+      f.finishRefresh(1, "ABC", "succeeded", "3.0");
+      const highlight = p.locator(".latest-version-highlight");
+      await highlight.getByText("3.0", { exact: true }).waitFor();
+      assert.equal(await highlight.evaluate(el => getComputedStyle(el).animationName), "none");
+      await p.getByRole("combobox", { name: "Installed version", exact: true }).click();
+      await p.getByRole("option", { name: /3\.0/ }).click();
+      const save = p.getByRole("button", { name: "Save version", exact: true });
+      await save.click();
+      await p.getByRole("status").filter({ hasText: "Installed version saved." }).waitFor();
+      await save.locator(".lucide-circle-check").waitFor();
+      await p.getByRole("button", { name: /Operations DEF/ }).click();
+      await p.getByRole("heading", { name: "Operations DEF", exact: true }).waitFor();
+      assert.equal(await p.getByText("Installed version saved.", { exact: true }).count(), 0);
+    });
     await test("refresh status failure recovers and fits mobile in both themes", async (f) => {
       const p = f.page;
       await p.setViewportSize({ width: 390, height: 844 });
       f.failures.add("/refresh-jobs");
       await f.start("?modset=1&mod=ABC");
       await p.getByText("Update check status is unavailable. Reconnecting automatically…", { exact: true }).waitFor();
-      assert.equal(await p.getByRole("button", { name: "Refresh mod", exact: true }).isDisabled(), true);
+      assert.equal(await p.getByRole("button", { name: "Check updates", exact: true }).isDisabled(), true);
       for (const theme of ["dark", "light"]) {
         await p.evaluate(t => document.documentElement.dataset.theme = t, theme);
         assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -360,9 +484,9 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
         }
       }
       f.failures.delete("/refresh-jobs");
-      await p.waitForFunction(() => !Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "Refresh mod")?.disabled);
-      await p.getByRole("button", { name: "Refresh mod", exact: true }).click();
-      await p.getByRole("button", { name: "Checking mod for updates", exact: true }).waitFor();
+      await p.waitForFunction(() => Array.from(document.querySelectorAll("button")).find(b => b.textContent.trim() === "Check updates")?.disabled === false);
+      await p.getByRole("button", { name: "Check updates", exact: true }).click();
+      await p.getByRole("button", { name: "Checking…", exact: true }).waitFor();
     });
     await test("view/mod history, reload, exact copied links and sidebar filter independence", async (f) => {
       const p = f.page;
@@ -604,7 +728,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       ]) {
         await f.start(query);
         await f.page
-          .getByRole("heading", { name: "Page unavailable", exact: true })
+          .getByRole("heading", { name: "Page unavailable", level: 1, exact: true })
           .waitFor();
         assert.equal(new URL(f.page.url()).search, query);
         await f.page
@@ -795,7 +919,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       for (const theme of ["dark", "light"]) {
         await f.start("?modset=2&mod=MISSING");
         await p
-          .getByRole("heading", { name: "Page unavailable", exact: true })
+          .getByRole("heading", { name: "Page unavailable", level: 1, exact: true })
           .waitFor();
         await p.evaluate(
           (t) => (document.documentElement.dataset.theme = t),

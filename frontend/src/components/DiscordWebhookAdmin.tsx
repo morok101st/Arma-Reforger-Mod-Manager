@@ -136,7 +136,7 @@ export function DiscordWebhookAdmin({
     <>
       <section className="content-section admin-section">
         <div className="section-title-row">
-          <h3>Discord webhooks</h3>
+          <h2 className="section-title">Discord webhooks</h2>
           <button
             className="primary-button compact"
             disabled={loading}

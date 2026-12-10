@@ -47,7 +47,7 @@ export function useMods({
   const [childModsFirst, setChildModsFirst] = React.useState(true);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<ModStatusFilter>("all");
-  const [saveState, setSaveState] = React.useState<"idle" | "saved">("idle");
+  const [savedVersion, setSavedVersion] = React.useState<{ scope: string | null; modId: string } | null>(null);
   const [modsetActivityPage, setModsetActivityPage] = React.useState(0);
   const [canPageForwardModsetActivity, setCanPageForwardModsetActivity] = React.useState(false);
 
@@ -107,8 +107,8 @@ export function useMods({
   }, [selected?.id, selected?.current_version]);
 
   React.useEffect(() => {
-    setSaveState("idle");
-  }, [selected?.id]);
+    setSavedVersion(null);
+  }, [scope, selected?.id]);
 
   React.useEffect(() => {
     setExpandedChangelogVersions(changelogEntries[0] ? new Set([changelogEntries[0].version]) : new Set());
@@ -155,8 +155,9 @@ export function useMods({
       await Promise.allSettled([loadMods(), loadModsetActivity(modsetActivityPage)]);
       setSelectedId(updated.id);
       setInstalledVersionEdit(updated.current_version ?? "");
-      setSaveState("saved");
-      window.setTimeout(() => setSaveState("idle"), 3000);
+      const confirmation = { scope, modId: updated.id };
+      setSavedVersion(confirmation);
+      window.setTimeout(() => setSavedVersion(current => current === confirmation ? null : current), 3000);
       return updated;
     },
     [activeModsetId, api, installedVersionEdit, loadModsetActivity, loadMods, modsetActivityPage, selected],
@@ -166,8 +167,6 @@ export function useMods({
     if (!activeModsetId || modIds.length === 0) return;
     await api.updateExportOrder(activeModsetId, modIds);
     await Promise.allSettled([loadMods(), loadModsetActivity(modsetActivityPage)]);
-    setSaveState("saved");
-    window.setTimeout(() => setSaveState("idle"), 3000);
   }, [activeModsetId, api, loadModsetActivity, loadMods, modsetActivityPage]);
 
   const previousModsetActivityPage = React.useCallback(() => {
@@ -203,7 +202,7 @@ export function useMods({
     sortMode,
     searchQuery,
     statusFilter,
-    saveState,
+    saveState: savedVersion?.scope === scope && savedVersion?.modId === selected?.id && savedVersion ? "saved" as const : "idle" as const,
     sortedMods,
     changelogEntries,
     trackedDependencyMatches,

@@ -65,7 +65,7 @@ export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}
     }).catch(()=>null);
   }
   return <section className="content-section admin-section sync-admin">
-    <div className="section-title-row"><h3>Sync access</h3><div className="dialog-actions">
+    <div className="section-title-row"><h2 className="section-title">Sync access</h2><div className="dialog-actions">
       <button className="primary-button compact" type="button" disabled={!loaded || loading || Boolean(error) || !eligible.length} onClick={()=>setWizard({entry:null})}><Plus size={16} />Create sync access</button>
     </div></div>
     <p className="muted">Configured sync access only. Create an access to choose a modset and save its connection details.</p>

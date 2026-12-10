@@ -36,7 +36,7 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
     setEditing(null);
   }
   return <section className="content-section admin-section">
-    <div className="section-title-row"><h3>Groups {data.loadState.loaded && !data.loadState.error && <span className="section-count">{data.groups.length}</span>}</h3>
+    <div className="section-title-row"><h2 className="section-title">Groups {data.loadState.loaded && !data.loadState.error && <span className="section-count">{data.groups.length}</span>}</h2>
       <button className="primary-button compact" disabled={data.loading || !data.loadState.loaded || Boolean(data.loadState.error) || !usersLoad.loaded || Boolean(usersLoad.error)} onClick={() => open("new")} type="button"><Plus size={18} /> Create group</button>
     </div>
     <p className="muted">Groups can contain users and service accounts. Modset owners grant each group read or write access.</p>

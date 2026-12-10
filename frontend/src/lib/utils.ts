@@ -151,8 +151,7 @@ export function getDashboardStats(mods: Mod[]) {
     .slice(0, 5);
   const attentionMods = [...mods]
     .filter((mod) => mod.status === "UPDATE_AVAILABLE" || mod.status === "UNKNOWN")
-    .sort((left, right) => statusPriority(left.status) - statusPriority(right.status) || compareByName(left, right))
-    .slice(0, 6);
+    .sort((left, right) => statusPriority(left.status) - statusPriority(right.status) || compareByName(left, right));
 
   const summaryText =
     total === 0
