@@ -23,6 +23,7 @@ export function Sidebar({
   showUserAdmin,
   searchQuery,
   statusFilter,
+  filterCue,
   sortMode,
   isChildModset,
   childModsFirst,
@@ -43,12 +44,28 @@ export function Sidebar({
   childModsFirst: boolean;
   onChildModsFirstChange: (value: boolean) => void;
   isMobileDrawerOpen: boolean; loading: boolean; showDashboard: boolean; showModsetAdmin: boolean; showUserAdmin: boolean;
-  searchQuery: string; statusFilter: ModStatusFilter; sortMode: SortMode; mods: Mod[]; totalModsCount: number; selectedModId: string | null;
+  searchQuery: string; statusFilter: ModStatusFilter; filterCue: number; sortMode: SortMode; mods: Mod[]; totalModsCount: number; selectedModId: string | null;
   onShowDashboard: () => void; onSearchChange: (value: string) => void; onStatusFilterChange: (value: ModStatusFilter) => void;
   onSortChange: (value: SortMode) => void; onOpenMod: (id: string) => void; onClose: () => void;
 }) {
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const filterToggle = React.useRef<HTMLButtonElement>(null);
+  const activeFilter = React.useRef<HTMLButtonElement>(null);
+  const lastFilterCue = React.useRef(filterCue);
+
+  React.useEffect(() => {
+    if (filterCue === lastFilterCue.current) return;
+    lastFilterCue.current = filterCue;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const filter = activeFilter.current;
+    if (!filter) return;
+    const cue = filter.animate([
+      { backgroundColor: "var(--md-sys-color-primary-container)", offset: 0 },
+      { backgroundColor: "var(--md-sys-color-primary-container)", offset: .35 },
+      { backgroundColor: getComputedStyle(filter).backgroundColor },
+    ], { duration: 950, easing: "ease-out" });
+    return () => cue.cancel();
+  }, [filterCue]);
   const activeFilterLabel = statusOptions.find(({ value }) => value === statusFilter)?.label;
   const modRowRefs = React.useRef(new Map<string, HTMLButtonElement>());
   const deleteBlockedTitle = React.useCallback((mod: Mod) => {
@@ -111,7 +128,7 @@ export function Sidebar({
     <div className="browser-results">
       <p className="browser-result-count" aria-live="polite">{mods.length} of {totalModsCount} mods</p>
       {statusFilter !== "all" && (
-        <button className="browser-active-filter" type="button" aria-label={`Clear filter: ${activeFilterLabel}`} onClick={() => { onStatusFilterChange("all"); filterToggle.current?.focus(); }}>
+        <button ref={activeFilter} className="browser-active-filter" type="button" aria-label={`Clear filter: ${activeFilterLabel}`} onClick={() => { onStatusFilterChange("all"); filterToggle.current?.focus(); }}>
           {activeFilterLabel}<X size={14} aria-hidden="true" />
         </button>
       )}

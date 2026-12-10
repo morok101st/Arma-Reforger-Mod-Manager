@@ -1,11 +1,12 @@
 import React from "react";
-import { ChevronDown, ChevronRight, Copy, ExternalLink, RefreshCw, Save, Trash2, CheckCircle2, TriangleAlert } from "lucide-react";
+import { ChevronRight, Copy, ExternalLink, RefreshCw, Save, Trash2, CheckCircle2, TriangleAlert } from "lucide-react";
 
 import { compareByName, dependencyKey, dependencyTargetsMod, formatDate, UNKNOWN_VALUE } from "../lib/utils";
 import type { ChangelogEntry, Dependency, Mod } from "../types";
 import { CustomSelect, Dialog, StatusIcon, statusLabel } from "./common";
 
 export function ModDetail({
+  compactLayout,
   canEdit,
   selected,
   loading,
@@ -23,6 +24,7 @@ export function ModDetail({
   allTrackedMods,
   openMod,
 }: {
+  compactLayout: boolean;
   canEdit: boolean;
   selected: Mod;
   loading: boolean;
@@ -41,6 +43,13 @@ export function ModDetail({
   openMod: (id: string) => void;
 }) {
   const refreshing = refreshState === "checking";
+  const [manualCheck, setManualCheck] = React.useState<{ previousVersion: string | null } | null>(null);
+  const latestVersionChanged = Boolean(manualCheck && selected.latest_version
+    && refreshState === "completed" && manualCheck.previousVersion !== selected.latest_version);
+
+  React.useEffect(() => {
+    if (refreshState === "idle" || refreshState === "failed") setManualCheck(null);
+  }, [refreshState]);
   const refreshUnavailable = refreshState === "loading" || refreshState === "unavailable";
   const [showDeleteDialog, setShowDeleteDialog] = React.useState(false);
   const [showDeactivateDialog, setShowDeactivateDialog] = React.useState(false);
@@ -106,6 +115,9 @@ export function ModDetail({
   }, [allTrackedMods, selected, trackedDependencyMatches]);
   const isSettingNoInstalledVersion = hasInstalledVersionChange && normalizedInstalledVersionEdit === "";
   const canCopyModJson = Boolean(currentInstalledVersion);
+  const latestVersion = selected.latest_version;
+  const applyLatest = !hasInstalledVersionChange && saveState !== "saved"
+    && Boolean(latestVersion && latestVersion !== selected.current_version);
 
   React.useEffect(() => {
     setIdCopied(false);
@@ -158,24 +170,8 @@ export function ModDetail({
     }, 1500);
   }
 
-  return (
-    <article className="mod-detail">
-      <span className="mod-detail-bracket" key={selected.id} aria-hidden="true" />
-      <header className="mod-detail-header">
-        <div>
-          <h2>{selected.name ?? "Unnamed mod"}</h2>
-          <div className="mod-identifier"><span>Workshop ID</span><code>{selected.id}</code>
-            <button className="icon-button mod-id-copy" type="button" onClick={() => copyWorkshopId().catch(() => setCopyError("Could not copy Workshop ID. Check clipboard access and try again."))} aria-label="Copy Workshop ID" title={idCopied ? "Copied" : "Copy Workshop ID"}>
-              {idCopied ? <CheckCircle2 size={16} /> : <Copy size={16} />}
-            </button><span className="mod-id-feedback" role="status">{idCopied ? "Copied" : ""}</span>
-          </div>
-          <dl className="mod-header-metadata" aria-label="Technical details">
-            <div><dt>Game version</dt><dd>{selected.game_version ?? UNKNOWN_VALUE}</dd></div>
-            <div><dt>Size</dt><dd>{selected.size ?? UNKNOWN_VALUE}</dd></div>
-            <div><dt>Last checked</dt><dd>{formatDate(selected.last_checked) ?? UNKNOWN_VALUE}</dd></div>
-          </dl>
-        </div>
-        <div className="actions">
+  const versionActions = (
+    <>
           {selected.source_url && (
             <a className="action-link" href={selected.source_url} target="_blank" rel="noreferrer">
               <ExternalLink size={18} />
@@ -184,19 +180,44 @@ export function ModDetail({
           )}
           <button
             className="secondary-button compact"
-            onClick={() => refreshMod(selected.id)}
+            onClick={() => {
+              setManualCheck({ previousVersion: selected.latest_version ?? null });
+              refreshMod(selected.id);
+            }}
             disabled={loading || refreshUnavailable || refreshing || !canEdit}
-            title={refreshing ? "Checking for updates" : "Refresh mod"}
-            aria-label={refreshing ? "Checking mod for updates" : "Refresh mod"}
             aria-busy={refreshing}
           >
             <RefreshCw className={refreshing ? "refresh-spin" : undefined} size={18} />
             {refreshing ? "Checking…" : "Check updates"}
           </button>
+    </>
+  );
+  const removeAction = canEdit && !selected.parent_modset_id && (
+    <button className="secondary-button compact danger-button mod-remove-action" type="button"
+      onClick={() => setShowDeleteDialog(true)} disabled={loading}
+      title={selected.delete_blocked ? "This mod is required by other tracked mods." : "Remove from this modset"}>
+      <Trash2 size={16} /> Remove mod
+    </button>
+  );
 
-          {canEdit && !selected.parent_modset_id && <button className="secondary-button compact danger-button mod-remove-action" type="button" onClick={() => setShowDeleteDialog(true)} disabled={loading} title={selected.delete_blocked ? "This mod is required by other tracked mods." : "Remove from this modset"}><Trash2 size={16} /> Remove mod</button>}
-
+  return (
+    <article className="mod-detail">
+      <span className="mod-detail-bracket" key={selected.id} aria-hidden="true" />
+      <header className="mod-detail-header">
+        <div>
+          <h1 className="view-title">{selected.name ?? "Unnamed mod"}</h1>
+          <div className="mod-identifier"><span>Workshop ID</span><code>{selected.id}</code>
+            <button className="icon-button mod-id-copy" type="button" onClick={() => copyWorkshopId().catch(() => setCopyError("Could not copy Workshop ID. Check clipboard access and try again."))} aria-label="Copy Workshop ID" title={idCopied ? "Copied" : "Copy Workshop ID"}>
+              {idCopied ? <CheckCircle2 className="copy-confirmation-icon" size={16} aria-hidden="true" /> : <Copy size={16} />}
+            </button><span className="mod-id-feedback" role="status">{idCopied ? "Copied" : ""}</span>
+          </div>
+          <dl className="mod-header-metadata" aria-label="Technical details">
+            <div><dt>Game version</dt><dd>{selected.game_version ?? UNKNOWN_VALUE}</dd></div>
+            <div><dt>Size</dt><dd>{selected.size ?? UNKNOWN_VALUE}</dd></div>
+            <div><dt>Last checked</dt><dd>{formatDate(selected.last_checked) ?? UNKNOWN_VALUE}</dd></div>
+          </dl>
         </div>
+        {!compactLayout && <div className="actions">{versionActions}{removeAction}</div>}
       </header>
 
       {showDeleteDialog && (
@@ -367,8 +388,9 @@ export function ModDetail({
         {selected.status !== "NOT_INSTALLED" && <div className={`mod-version-status ${selected.status.toLowerCase()}`}><StatusIcon status={selected.status} /><strong>{statusLabel(selected.status)}</strong></div>}
         <div className="mod-version-comparison">
           <div><span>Installed version</span><strong className={selected.current_version ? undefined : "version-unavailable"}>{selected.current_version ?? "Not installed"}</strong></div>
-          <div><span>Latest version</span><strong className={selected.latest_version ? undefined : "version-unavailable"}>{selected.latest_version ?? "Unavailable"}</strong></div>
+          <div><span>Latest version</span><strong className={latestVersionChanged ? "latest-version-highlight" : selected.latest_version ? undefined : "version-unavailable"}>{selected.latest_version ?? "Unavailable"}</strong></div>
         </div>
+        {compactLayout && <div className="mod-version-actions">{versionActions}</div>}
         {selected.parent_modset_id && <p className="muted mod-inheritance-note">
           Installed version inherited from <a href={`?modset=${selected.parent_modset_id}&mod=${encodeURIComponent(selected.id)}`}>{selected.parent_modset_name ?? "parent modset"}</a>.
         </p>}
@@ -394,46 +416,41 @@ export function ModDetail({
         </label>
         <button
           className="primary-button compact"
-          disabled={loading || !canEdit || !hasInstalledVersionChange}
+          disabled={loading || (!hasInstalledVersionChange && !applyLatest)}
           onClick={() => {
             if (isSettingNoInstalledVersion) {
               setShowDeactivateDialog(true);
               return;
             }
-            updateInstalledVersion();
+            updateInstalledVersion(applyLatest ? latestVersion ?? undefined : undefined);
           }}
           type="button"
         >
-          <Save size={18} />
-          Save version
+          {saveState === "saved" && !hasInstalledVersionChange ? <CheckCircle2 size={18} /> : <Save size={18} />}
+          {applyLatest ? "Set to latest" : "Save version"}
         </button>
-        {selected.latest_version && selected.current_version !== selected.latest_version && (
-          <button className="secondary-button compact" disabled={loading || !canEdit} onClick={() => updateInstalledVersion(selected.latest_version ?? "")} type="button">
-            Set to latest
-          </button>
-        )}
-
         </>}
-        <button
-          className="secondary-button compact"
-          disabled={loading || !canCopyModJson}
+        {canCopyModJson && <button
+          className="secondary-button compact mod-copy-action"
+          disabled={loading}
           onClick={() => copyModJson().catch(() => setCopyError("Could not copy JSON. Check clipboard access and try again."))}
-          title={canCopyModJson ? "Copy mod JSON to clipboard" : "No installed version available for export"}
+          title="Copy mod JSON to clipboard"
           type="button"
         >
-          {modJsonCopied ? <CheckCircle2 size={18} /> : <Copy size={18} />}
-          {modJsonCopied ? "Copied" : "Copy JSON"}
-        </button>
+          {modJsonCopied ? <CheckCircle2 className="copy-confirmation-icon" size={18} aria-hidden="true" /> : <Copy size={18} />}
+          Copy JSON
+        </button>}
+        <span className="mod-json-feedback" role="status">{modJsonCopied ? "JSON copied" : ""}</span>
       </div>
         {!canCopyModJson && <p className="muted mod-copy-hint">JSON copy requires an installed version.</p>}
         {copyError && <p className="error-box" role="alert">{copyError}</p>}
         {saveState === "saved" && <p className="mod-feedback" role="status"><CheckCircle2 size={16} /> Installed version saved.</p>}
       </section>
 
-      {selected.summary && <section className="mod-description"><h3>About this mod</h3><p>{selected.summary}</p></section>}
+      {selected.summary && <section className="mod-description"><h2 className="section-title">About this mod</h2><p>{selected.summary}</p></section>}
       <div className="mod-relationships">
       <section className="content-section">
-        <h3>Dependencies <span className="section-count">{selected.dependencies.length}</span></h3>
+        <h2 className="section-title">Dependencies <span className="section-count">{selected.dependencies.length}</span></h2>
         {selected.dependencies.length > 0 ? (
           <div className="chips">
             {[...selected.dependencies].sort(compareByName).map((dependency) => {
@@ -453,7 +470,7 @@ export function ModDetail({
       </section>
 
       <section className="content-section">
-        <h3>Required by <span className="section-count">{selected.dependents.length}</span></h3>
+        <h2 className="section-title">Required by <span className="section-count">{selected.dependents.length}</span></h2>
         {selected.dependents.length > 0 ? (
           <div className="chips">
             {[...selected.dependents].sort(compareByName).map((dependent) => (
@@ -469,7 +486,7 @@ export function ModDetail({
 
       </div>
       <section className="content-section mod-changelog">
-        <h3>Changelog</h3>
+        <h2 className="section-title">Changelog</h2>
         {changelogEntries.length > 0 ? (
           <div className="changelog-list">
             {changelogEntries.map((entry) => (
@@ -486,6 +503,7 @@ export function ModDetail({
         )}
       </section>
 
+      {compactLayout && removeAction && <footer className="mod-detail-footer">{removeAction}</footer>}
     </article>
   );
 }
@@ -503,7 +521,7 @@ function ChangelogItem({
   return (
     <article className="changelog-entry">
       <button className="changelog-toggle" aria-expanded={expanded} aria-controls={contentId} onClick={() => toggleChangelogVersion(entry.version)} type="button">
-        {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+        <ChevronRight className="disclosure-chevron" size={18} aria-hidden="true" />
         <span className="changelog-heading">
           <strong>{entry.version}</strong>
           <small>Last modified {formatDate(entry.lastModifiedAt) ?? UNKNOWN_VALUE}</small>

@@ -28,7 +28,7 @@ export function BrandLogo({ className, label }: { className?: string; label?: st
             <use href={tile} />
             <use href={'#' + id + '-gear'} />
           </g>
-          <image href="/icon.png" width={640} height={640} clipPath={shield} />
+          <image href="/icon-ui.png" width={640} height={640} clipPath={shield} />
         </mask>
         <linearGradient id={id + "-gold"} x1="0" x2="1" y1="0" y2=".25">
           <stop stopColor="#ffe385" stopOpacity={0} />
@@ -48,7 +48,7 @@ export function BrandLogo({ className, label }: { className?: string; label?: st
           </g>
         ))}
       </g>
-      <image href="/icon.png" width={640} height={640} clipPath={shield} />
+      <image href="/icon-ui.png" width={640} height={640} clipPath={shield} />
       <g mask={foreground}>
         <path className="brand-logo-sheen" d="M-250 0H-110L-255 640H-395Z" fill={gold} />
       </g>

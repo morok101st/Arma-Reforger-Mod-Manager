@@ -57,6 +57,40 @@ const base=process.env.ARMM_TEST_URL||'http://127.0.0.1:4178';
  await Promise.all([page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes('/api/mods?')), page.getByRole('button',{name:'Move Framework to bottom',exact:true}).click()]);
  assert(writes.some(r=>r.path==='/modsets/2/export-order'&&r.body.mod_ids.join(',')==='MAP001,FRAMEWORK'));await page.locator('.export-order-card').scrollIntoViewIfNeeded();await page.waitForTimeout(250);await page.getByRole('cell',{name:'Export position 1 for Mission map',exact:true}).waitFor();await shot('independent-export-positions');
  await Promise.all([page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes('/api/mods?')), page.getByRole('button',{name:'Move Framework to top',exact:true}).click()]);
+ const orderTable = page.getByRole('table', { name: 'Export order for Operation Alpha' });
+ await orderTable.getByRole('cell', { name: 'Export position 1 for Framework' }).waitFor();
+ await page.evaluate(() => {
+  const animate = Element.prototype.animate;
+  window.exportRowAnimations = [];
+  Element.prototype.animate = function (frames, options) {
+   if (this.hasAttribute('data-export-mod')) window.exportRowAnimations.push(this.getAttribute('data-export-mod'));
+   return animate.call(this, frames, options);
+  };
+ });
+ await orderTable.getByRole('button', { name: 'Move Framework down', exact: true }).click();
+ await orderTable.getByRole('cell', { name: 'Export position 2 for Framework' }).waitFor();
+ assert.deepEqual((await page.evaluate(() => window.exportRowAnimations)).sort(), ['FRAMEWORK', 'MAP001']);
+ await page.emulateMedia({ reducedMotion: 'reduce' });
+ await orderTable.getByRole('button', { name: 'Move Framework up', exact: true }).click();
+ await orderTable.getByRole('row').filter({ has: page.getByRole('cell', { name: 'Export position 1 for Framework' }) }).and(page.locator('.highlighted')).waitFor();
+ assert.equal(await page.evaluate(() => window.exportRowAnimations.length), 2);
+ await page.emulateMedia({ reducedMotion: 'no-preference' });
+ const framework = orderTable.locator('[data-export-mod="FRAMEWORK"]');
+ const mission = orderTable.locator('[data-export-mod="MAP001"]');
+ const missionBox = await mission.boundingBox();
+ const dragWrites = writes.length;
+ await framework.locator('.export-order-grip').dragTo(mission, {
+  targetPosition: { x: 30, y: missionBox.height - 4 },
+ });
+ await orderTable.getByRole('cell', { name: 'Export position 2 for Framework' }).waitFor();
+ assert.deepEqual(writes.slice(dragWrites).filter(r => r.path === '/modsets/2/export-order').map(r => r.body.mod_ids), [['MAP001', 'FRAMEWORK']]);
+ await page.setViewportSize({ width: 390, height: 900 });
+ assert.equal(await framework.locator('.export-order-grip').isVisible(), false);
+ assert.equal(await orderTable.getByRole('button', { name: 'Move Framework up', exact: true }).isEnabled(), true);
+ await page.setViewportSize({ width: 1440, height: 1000 });
+ await framework.locator('.export-order-grip').dragTo(mission, { targetPosition: { x: 30, y: 4 } });
+ await orderTable.getByRole('cell', { name: 'Export position 1 for Framework' }).waitFor();
+
  await go('?view=modsets&modset=2');await page.getByRole('button',{name:'Create modset',exact:true}).click();await page.getByRole('dialog').getByLabel('Name',{exact:true}).fill('New mission');await choose('Parent modset','101st Core');await page.getByRole('button',{name:'Create',exact:true}).click();await page.getByRole('button',{name:'Open modset New mission',exact:true}).waitFor();assert(writes.some(r=>r.path==='/modsets'&&r.body.parent_modset_id===1));
  const row=page.getByRole('row').filter({has:page.getByRole('button',{name:'Open modset Existing mission',exact:true})});assert.equal(await row.getByRole('button',{name:'Edit',exact:true}).count(),0);assert.equal(await row.getByRole('button',{name:'Export',exact:true}).count(),0);await row.locator('summary').focus();await page.keyboard.press('Enter');await shot('modset-actions-menu');const download=page.waitForEvent('download');await row.getByRole('button',{name:'Export',exact:true}).click();await download;assert(await row.locator('summary').evaluate(node=>node===document.activeElement));await row.locator('summary').click();await row.getByRole('button',{name:'Edit',exact:true}).click();await choose('Parent modset','101st Core');
  const parentPanel=page.locator('.dialog-panel'), parentSubmit=parentPanel.locator('button.primary-button');
@@ -73,7 +107,10 @@ const base=process.env.ARMM_TEST_URL||'http://127.0.0.1:4178';
  await page.getByRole('row').filter({has:page.getByRole('button',{name:'Open modset Operation Alpha',exact:true})}).locator('summary').click();await page.getByRole('row').filter({has:page.getByRole('button',{name:'Open modset Operation Alpha',exact:true})}).getByRole('button',{name:'Edit',exact:true}).click();
  failPreview=true;await choose('Export order mode','Follow parent order and insert local mods');await page.getByRole('button',{name:'Review changes',exact:true}).click();await page.getByRole('dialog').getByRole('alert').filter({hasText:'Preview unavailable'}).waitFor();assert.equal(await page.getByRole('button',{name:'Continue',exact:true}).isEnabled(),false);
  failPreview=false;await page.getByRole('button',{name:'Retry preview',exact:true}).click();await page.getByLabel('Export order preview').getByText('Framework',{exact:true}).waitFor();await shot('order-mode-preview');await page.getByRole('button',{name:'Continue',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Save',exact:true}).isEnabled(),false);await page.getByRole('checkbox',{name:'Use the previewed export order.',exact:true}).check();await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('dialog').waitFor({state:'hidden'});assert(writes.some(r=>r.path==='/modsets/2'&&r.body.order_mode==='parent'&&r.body.confirm_order_change===true));
- await go('?modset=2');await page.getByRole('button',{name:'Expand',exact:true}).first().click();assert.equal(await page.getByRole('spinbutton',{name:'Export load order for Framework',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Move Framework to top',exact:true}).isEnabled(),false);await Promise.all([page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes('/api/mods?')), page.getByRole('button',{name:'Move Mission map to top',exact:true}).click()]);assert(writes.some(r=>r.path==='/modsets/2/export-order'&&r.body.mod_ids[0]==='MAP001'));await shot('merged-order-desktop');
+ await go('?modset=2');await page.getByRole('button',{name:'Expand',exact:true}).first().click();assert.equal(await page.getByRole('spinbutton',{name:'Export load order for Framework',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Move Framework to top',exact:true}).isEnabled(),false);
+ assert.equal(await framework.locator('.export-order-grip').isVisible(), false);
+ assert.equal(await mission.locator('.export-order-grip').isVisible(), true);
+ await Promise.all([page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes('/api/mods?')), page.getByRole('button',{name:'Move Mission map to top',exact:true}).click()]);assert(writes.some(r=>r.path==='/modsets/2/export-order'&&r.body.mod_ids[0]==='MAP001'));await shot('merged-order-desktop');
  for(const theme of ['dark','light'])for(const width of [1440,390,320]){
   currentTheme=theme;await page.setViewportSize({width,height:900});await go('?modset=2&mod=FRAMEWORK');await page.getByText('Installed version inherited from',{exact:false}).waitFor();await page.waitForTimeout(250);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot(`inherited-${theme}-${width}`);if(width<900){await page.getByRole('button',{name:'Open mod list',exact:true}).click();await page.getByRole('checkbox',{name:'Child mods first',exact:true}).waitFor();assert(await page.getByRole('checkbox',{name:'Child mods first',exact:true}).isChecked());await page.waitForTimeout(300);await shot(`child-mods-first-${theme}-${width}`);await page.getByRole('dialog',{name:'Mod management',exact:true}).getByRole('button',{name:'Close mod list',exact:true}).click();}
   await go('?view=modsets&modset=2');await page.getByRole('button',{name:'Create modset',exact:true}).click();await page.getByRole('dialog').waitFor();assert(await page.locator('.parent-modset-form').evaluate(form=>form.scrollWidth<=form.clientWidth+1), await page.locator('.parent-modset-form').evaluate(form=>JSON.stringify({width:innerWidth,form:[form.clientWidth,form.scrollWidth],overflow:[...form.querySelectorAll('*')].filter(n=>n.getBoundingClientRect().right>form.getBoundingClientRect().right+1).map(n=>({tag:n.tagName,cls:n.className,width:n.getBoundingClientRect().width,scroll:n.scrollWidth}))}))); await page.waitForTimeout(250);await shot(`create-${theme}-${width}`);await page.keyboard.press('Escape');await go('?modset=2');await page.getByRole('button',{name:'Expand',exact:true}).first().click();await page.waitForTimeout(250);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot(`merged-order-${theme}-${width}`);

@@ -1,7 +1,7 @@
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
-import { Activity, ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
+import { Activity, ArrowRight, ChevronDown } from "lucide-react";
 
 import { formatDate, formatScheduleTime, getDashboardStats, modsetActivitySummary, modsetActivityTitle, UNKNOWN_VALUE } from "../lib/utils";
 import type { Mod, ModsetActivity, ModStatusFilter, SchedulerStatus } from "../types";
@@ -10,6 +10,7 @@ import { ExportOrderSection } from "./ExportOrderSection";
 import { getModsetSize } from "../lib/modsetSize";
 
 export function Dashboard({
+  compactLayout,
   activityLoad,
   schedulerLoad,
   onFilterStatus,
@@ -28,6 +29,7 @@ export function Dashboard({
   nextModsetActivityPage,
   updateExportOrder,
 }: {
+  compactLayout: boolean;
   activityLoad: LoadState;
   schedulerLoad: LoadState;
   onFilterStatus: (status: ModStatusFilter) => void;
@@ -50,6 +52,10 @@ export function Dashboard({
   const modsetSize = React.useMemo(() => getModsetSize(mods), [mods]);
   const trackedModIds = React.useMemo(() => new Set(mods.map((mod) => mod.id)), [mods]);
   const [isActivityExpanded, setIsActivityExpanded] = React.useState(false);
+  const [showAllAttention, setShowAllAttention] = React.useState(false);
+  const attentionListId = React.useId();
+  const attentionPreviewSize = 6;
+  const attentionMods = compactLayout && showAllAttention ? stats.attentionMods : stats.attentionMods.slice(0, attentionPreviewSize);
   const activityContentId = React.useId();
   const sizeHintId = React.useId();
   const [showSizeHint, setShowSizeHint] = React.useState(false);
@@ -60,14 +66,8 @@ export function Dashboard({
     return () => document.removeEventListener("keydown", dismiss);
   }, [showSizeHint]);
 
-  return (
+  const metrics = (
     <>
-      <header className="dashboard-hero">
-        <div>
-          <h2>Overview</h2>
-        </div>
-      </header>
-
       <div className="dashboard-stats">
         <Info label="Tracked mods" value={String(stats.total)} />
         <Info label="Dependency links" value={String(stats.dependencyLinks)} />
@@ -92,28 +92,51 @@ export function Dashboard({
       </div>
 
       <ResourceStatus state={schedulerLoad} label="update schedule" />
+    </>
+  );
+
+  return (
+    <>
+      <header className="dashboard-hero">
+        <div>
+          <h1 className="view-title">Overview</h1>
+        </div>
+      </header>
+
+      {!compactLayout && metrics}
+
       <div className="dashboard-grid">
         <section className="dashboard-card version-health-card">
-          <h3>Version health</h3>
-        <div className="health-distribution" aria-hidden="true">
-          <span className="health-fill ok" style={{ flexGrow: stats.upToDate }} />
-          <span className="health-fill warn" style={{ flexGrow: stats.updateAvailable }} />
-          <span className="health-fill neutral" style={{ flexGrow: stats.notInstalled }} />
-          <span className="health-fill unknown" style={{ flexGrow: stats.unknown }} />
-        </div>
-        <div className="health-summary-grid">
-          <HealthSummary onClick={() => onFilterStatus("UP_TO_DATE")} label="Up to date" value={stats.upToDate} total={stats.total} tone="ok" />
-          <HealthSummary onClick={() => onFilterStatus("UPDATE_AVAILABLE")} label="Update available" value={stats.updateAvailable} total={stats.total} tone="warn" />
-          <HealthSummary onClick={() => onFilterStatus("NOT_INSTALLED")} label="No installed version" value={stats.notInstalled} total={stats.total} tone="neutral" />
-          <HealthSummary onClick={() => onFilterStatus("UNKNOWN")} label="No latest version" value={stats.unknown} total={stats.total} tone="unknown" />
-        </div>
+          <h2 className="section-title">Version health</h2>
+          <div className="health-distribution" aria-hidden="true">
+            <span className="health-fill ok" style={{ flexGrow: stats.upToDate }} />
+            <span className="health-fill warn" style={{ flexGrow: stats.updateAvailable }} />
+            <span className="health-fill neutral" style={{ flexGrow: stats.notInstalled }} />
+            <span className="health-fill unknown" style={{ flexGrow: stats.unknown }} />
+          </div>
+          <div className="health-summary-grid">
+            <HealthSummary onClick={() => onFilterStatus("UP_TO_DATE")} label="Up to date" value={stats.upToDate} total={stats.total} tone="ok" />
+            <HealthSummary onClick={() => onFilterStatus("UPDATE_AVAILABLE")} label="Update available" value={stats.updateAvailable} total={stats.total} tone="warn" />
+            <HealthSummary onClick={() => onFilterStatus("NOT_INSTALLED")} label="No installed version" value={stats.notInstalled} total={stats.total} tone="neutral" />
+            <HealthSummary onClick={() => onFilterStatus("UNKNOWN")} label="No latest version" value={stats.unknown} total={stats.total} tone="unknown" />
+          </div>
         </section>
 
         <section className="dashboard-card priority-card">
-          <h3>Needs attention</h3>
+          <div className="section-title-row attention-heading">
+            <h2 className="section-title">Needs attention{compactLayout && <span className="section-count">{stats.attentionMods.length}</span>}</h2>
+            {compactLayout && stats.attentionMods.length > attentionPreviewSize && (
+              <button type="button" className="secondary-button compact attention-toggle"
+                aria-controls={attentionListId} aria-expanded={showAllAttention}
+                onClick={() => setShowAllAttention(expanded => !expanded)}>
+                <ChevronDown className="disclosure-chevron" size={16} aria-hidden="true" />
+                {showAllAttention ? "Show fewer" : `Show all ${stats.attentionMods.length} mods`}
+              </button>
+            )}
+          </div>
           {stats.attentionMods.length > 0 ? (
-            <div className="compact-list">
-              {stats.attentionMods.map((mod) => (
+            <div className="compact-list" id={attentionListId}>
+              {attentionMods.map((mod) => (
                 <button key={mod.id} onClick={() => openMod(mod.id)} type="button">
                   <StatusIcon status={mod.status} />
                   <span>
@@ -130,7 +153,7 @@ export function Dashboard({
         </section>
 
         <section className="dashboard-card">
-          <h3>Recently checked</h3>
+          <h2 className="section-title">Recently checked</h2>
           {stats.recentlyChecked.length > 0 ? (
             <div className="compact-list">
               {stats.recentlyChecked.map((mod) => (
@@ -150,6 +173,8 @@ export function Dashboard({
         </section>
       </div>
 
+      {compactLayout && metrics}
+
       {canEdit && <ExportOrderSection
         activeModsetName={activeModsetName}
         mods={mods}
@@ -160,7 +185,7 @@ export function Dashboard({
 
       <section className="dashboard-card activity-card">
         <div className="section-title-row">
-          <h3>Changelog</h3>
+          <h2 className="section-title">Changelog</h2>
           <button
             aria-controls={activityContentId}
             aria-expanded={isActivityExpanded}
@@ -168,7 +193,7 @@ export function Dashboard({
             onClick={() => setIsActivityExpanded((current) => !current)}
             type="button"
           >
-            {isActivityExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            <ChevronDown className="disclosure-chevron" size={16} aria-hidden="true" />
             {isActivityExpanded ? "Collapse" : "Expand"}
           </button>
         </div>
@@ -226,11 +251,12 @@ function HealthSummary({ onClick, label, value, total, tone }: { onClick: () => 
   const percent = total > 0 ? Math.round((value / total) * 100) : 0;
 
   return (
-    <button type="button" onClick={onClick} className={`health-summary ${tone}`} aria-label={`Show ${label.toLowerCase()} mods: ${value}`}>
+    <button type="button" onClick={onClick} className={`health-summary ${tone}`}>
       <span className={`health-fill health-key ${tone}`} aria-hidden="true" />
       <span>{label}</span>
       <strong>{value}</strong>
       <small>{percent}%</small>
+      <ArrowRight className="health-filter-arrow" size={14} aria-hidden="true" />
     </button>
   );
 }

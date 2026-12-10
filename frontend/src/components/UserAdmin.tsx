@@ -145,7 +145,7 @@ export function UserAdmin({
 
   return (
     <>
-      <header className="administration-heading"><h2>{effectiveSection === "account" ? "Account settings" : "Administration"}</h2>
+      <header className="administration-heading"><h1 className="view-title">{effectiveSection === "account" ? "Account settings" : "Administration"}</h1>
         <p className="muted">{effectiveSection === "account" ? "Your session, sign-in method and password." : "Manage people, permissions, sync access and update notifications."}</p>
       </header>
       <div className={`admin-workspace ${effectiveSection === "account" ? "account-workspace" : ""}`}>
@@ -156,7 +156,7 @@ export function UserAdmin({
         {actionError && <p className="error-box" role="alert">{actionError}</p>}
         {effectiveSection === "account" && <section className="content-section admin-section session-section">
 
-        <h3>Session</h3>
+        <h2 className="section-title">Session</h2>
         <div className="metrics session-metrics">
           <Info label="Signed in as" value={currentUser.username} />
           <Info label="Role" value={currentUser.role} />
@@ -166,7 +166,7 @@ export function UserAdmin({
 
         {currentUser.has_local_password ? (
           <form className="user-form session-form" onSubmit={event => { handleOwnPasswordChange(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not change password.")); }}>
-            <h3>Password</h3>
+            <h2 className="section-title">Password</h2>
             <label>
               Current password
               <input value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} type="password" autoComplete="current-password" />
@@ -188,7 +188,7 @@ export function UserAdmin({
           </form>
         ) : (
           <div className="content-section">
-            <h3>Password</h3>
+            <h2 className="section-title">Password</h2>
             <p className="muted">This account signs in through OIDC and has no local ARMM password.</p>
           </div>
         )}
@@ -199,7 +199,7 @@ export function UserAdmin({
         <>
           {effectiveSection === "users" && <section className="content-section admin-section">
             <div className="section-title-row">
-              <h3>Users {loadStates.users.loaded && !loadStates.users.error && <span className="section-count">{users.length}</span>}</h3>
+              <h2 className="section-title">Users {loadStates.users.loaded && !loadStates.users.error && <span className="section-count">{users.length}</span>}</h2>
               <button className="primary-button compact" onClick={() => { setFormError(null); setShowCreateUserDialog(true); }} type="button">
                 <Plus size={18} />
                 Create user
@@ -398,7 +398,7 @@ export function UserAdmin({
 
           {effectiveSection === "audit" && <section className="content-section admin-section">
             <div className="section-title-row">
-              <h3>Audit log</h3>
+              <h2 className="section-title">Audit log</h2>
               <button className="secondary-button compact" disabled={loading} onClick={() => loadAuditLogs().catch(() => null)} type="button">
                 <RefreshCw size={18} />
                 Refresh

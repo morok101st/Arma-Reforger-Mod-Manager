@@ -18,10 +18,24 @@ import { useAppController } from "./hooks/useAppController";
 import { SyncAccessAdmin } from "./components/SyncAccessAdmin";
 import { GroupAdmin } from "./components/GroupAdmin";
 
+const compactWorkspace = "(max-width: 900px)";
+
+function subscribeToCompactWorkspace(onChange: () => void) {
+  const query = window.matchMedia(compactWorkspace);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getCompactWorkspace() {
+  return window.matchMedia(compactWorkspace).matches;
+}
+
 export function App() {
+  const compactLayout = React.useSyncExternalStore(subscribeToCompactWorkspace, getCompactWorkspace);
   const { detailRef, view, auth, modsets, mods, admin, groups, refreshAccess, actions, openMod } = useAppController();
   const adminSection = view.adminSection;
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
+  const [filterCue, setFilterCue] = React.useState(0);
   React.useEffect(() => {
     function dismissMenus(event: MouseEvent) {
       const target = event.target;
@@ -104,7 +118,7 @@ export function App() {
       if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items[items.length - 1]?.focus(); }
       else if (!event.shiftKey && document.activeElement === items[items.length - 1]) { event.preventDefault(); items[0].focus(); }
     };
-    const media = window.matchMedia("(max-width: 900px)");
+    const media = window.matchMedia(compactWorkspace);
     const onResize = () => { if (!media.matches) closeSidebar(); };
     document.addEventListener("keydown", onKey);
     media.addEventListener("change", onResize);
@@ -181,6 +195,7 @@ export function App() {
         showUserAdmin={view.showUserAdmin}
         searchQuery={mods.searchQuery}
         statusFilter={mods.statusFilter}
+        filterCue={filterCue}
         sortMode={mods.sortMode}
         isChildModset={Boolean(showSidebar.parent_modset_id)}
         childModsFirst={mods.childModsFirst}
@@ -208,7 +223,7 @@ export function App() {
       )}
 
       <section className="detail" id="workspace-content" tabIndex={-1} aria-label="Workspace content" ref={detailRef}>
-        {!view.showModsetAdmin && !view.showUserAdmin && <header className="workspace-toolbar">
+        {!view.showModsetAdmin && !view.showUserAdmin && <header className={`workspace-toolbar${!view.showDashboard && mods.selected ? " workspace-toolbar-mod-detail" : ""}`}>
           <div className="workspace-context">
             <button className="icon-button mobile-drawer-button" onClick={openSidebar} disabled={!modsetsReady || !activeModset} type="button" aria-label="Open mod list"><Menu size={18} /></button>
             <label><span className="workspace-modset-label">Active modset</span><CustomSelect<number> value={modsets.activeModsetId ?? 0}
@@ -222,17 +237,18 @@ export function App() {
         </header>}
         {actions.error && !view.showModsetAdmin && !view.showUserAdmin && <p className="error-box" role="alert">{actions.error}</p>}
         {!view.showModsetAdmin && !view.showUserAdmin && <ResourceStatus state={modsets.loadState} label="modsets" />}
-        {routeError ? <div className="placeholder" role="alert"><h2>Page unavailable</h2><p>{routeError}</p>
+        {routeError ? <div className="placeholder" role="alert"><h1 className="view-title">Page unavailable</h1><p>{routeError}</p>
           <button type="button" className="secondary-button" onClick={() => view.navigate({ view: "workspace", section: "users", modId: null,
             modsetId: activeModset?.id ?? modsets.modsets[0]?.id ?? null })}>Back to overview</button>
         </div> : !view.showModsetAdmin && !view.showUserAdmin && !modsetsReady ? null
-        : !view.showModsetAdmin && !view.showUserAdmin && !activeModset ? <div className="placeholder"><h2>{modsets.modsets.length ? "Select a modset" : "No accessible modset"}</h2><p>{modsets.modsets.length ? "Choose an active modset above to open its workspace." : "Create a modset in Modsets or ask its owner for group access."}</p></div>
+        : !view.showModsetAdmin && !view.showUserAdmin && !activeModset ? <div className="placeholder"><h1 className="view-title">{modsets.modsets.length ? "Select a modset" : "No accessible modset"}</h1><p>{modsets.modsets.length ? "Choose an active modset above to open its workspace." : "Create a modset in Modsets or ask its owner for group access."}</p></div>
         : !view.showModsetAdmin && !view.showUserAdmin && !modsReady ? <ResourceStatus state={mods.loadStates.mods} label="mods" />
         : view.showDashboard ? (
           <Dashboard
+            compactLayout={compactLayout}
             activityLoad={mods.loadStates.activity}
             schedulerLoad={mods.loadStates.scheduler}
-            onFilterStatus={status => { mods.setSearchQuery(""); mods.setStatusFilter(status); if (window.matchMedia("(max-width: 900px)").matches) openSidebar(); }}
+            onFilterStatus={status => { mods.setStatusFilter(status); setFilterCue(cue => cue + 1); if (window.matchMedia(compactWorkspace).matches) openSidebar(); }}
             canEdit={canEdit}
             mods={mods.mods}
             modsetActivity={mods.modsetActivity}
@@ -303,6 +319,8 @@ export function App() {
         ) : mods.selected ? (
           <>
           <ModDetail
+            compactLayout={compactLayout}
+            key={`${activeModset?.id}:${mods.selected.id}`}
             canEdit={canEdit}
             selected={mods.selected}
             loading={actions.loading}
@@ -320,11 +338,11 @@ export function App() {
             allTrackedMods={mods.mods}
             openMod={handleOpenMod}
           />
-          <ModSelectionConnector key={mods.selected.id} visibleMods={mods.sortedMods} />
+          <ModSelectionConnector selectedModId={mods.selected.id} visibleMods={mods.sortedMods} />
           </>
         ) : (
           <div className="placeholder">
-            <h2>{!activeModset ? "No accessible modset" : canEdit ? "Add a mod" : "No mods tracked"}</h2>
+            <h1 className="view-title">{!activeModset ? "No accessible modset" : canEdit ? "Add a mod" : "No mods tracked"}</h1>
             <p>{!activeModset ? "Create a modset or ask its owner for group access." : canEdit ? "Use Add mod to start the first fetch." : "This modset is empty."}</p>
           </div>
         )}

@@ -95,7 +95,7 @@ export function ModsetManagement({
   return (
     <>
       <header className="modsets-heading">
-        <div><h2>Modsets</h2><p className="muted">Open a workspace, export your server configuration or manage group access.</p></div>
+        <div><h1 className="view-title">Modsets</h1><p className="muted">Open a workspace, export your server configuration or manage group access.</p></div>
         <button className="primary-button compact" onClick={openCreateDialog} disabled={loading || !loadState.loaded || Boolean(loadState.error)} type="button"><Plus size={18} /> Create modset</button>
       </header>
       {error && <p className="error-box" role="alert">{error}</p>}
@@ -105,7 +105,7 @@ export function ModsetManagement({
         <label>Search modsets<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name or owner" /></label>
         <span className="muted" role="status">{visibleModsets.length} of {modsets.length} modsets</span>
       </div>
-      {modsets.length === 0 ? <div className="modsets-empty"><Layers3 size={28} /><h3>No accessible modsets</h3><p className="muted">Create a modset or ask its owner for group access.</p></div> : <table className="modsets-table modsets-directory" aria-label="Modsets">
+      {modsets.length === 0 ? <div className="modsets-empty"><Layers3 size={28} /><h2 className="section-title">No accessible modsets</h2><p className="muted">Create a modset or ask its owner for group access.</p></div> : <table className="modsets-table modsets-directory" aria-label="Modsets">
         <thead><tr><th scope="col">Modset</th><th scope="col">Owner</th><th scope="col">Access</th><th scope="col">Mods</th><th scope="col">Actions</th></tr></thead>
         <tbody>{visibleModsets.map(modset => <tr key={modset.id} className={modset.id === activeModsetId ? "current" : undefined}>
           <td className="modset-name-cell"><div className="modset-row-header"><button className="modset-open" type="button" disabled={loading} onClick={() => activateModset(modset.id).catch(() => null)} aria-label={`Open modset ${modset.name}`}>{modset.name}</button>
@@ -133,7 +133,7 @@ export function ModsetManagement({
             </RowActions></td>
         </tr>)}</tbody>
       </table>}
-      {modsets.length > 0 && visibleModsets.length === 0 && <div className="modsets-empty"><h3>No matching modsets</h3><p className="muted">Try a different name or owner.</p><button className="secondary-button compact" type="button" onClick={() => setSearch("")}>Clear search</button></div>}
+      {modsets.length > 0 && visibleModsets.length === 0 && <div className="modsets-empty"><h2 className="section-title">No matching modsets</h2><p className="muted">Try a different name or owner.</p><button className="secondary-button compact" type="button" onClick={() => setSearch("")}>Clear search</button></div>}
 
       </>}
       {showCreateDialog && (
