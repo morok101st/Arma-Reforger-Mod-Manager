@@ -107,6 +107,7 @@ async def api_oidc_callback(request: Request, db: Session = Depends(get_db)) -> 
     try:
         user, created = await handle_oidc_callback(request, response, db)
     except HTTPException as exc:
+        db.rollback()
         audit_event(
             db,
             action="oidc_login_failed",

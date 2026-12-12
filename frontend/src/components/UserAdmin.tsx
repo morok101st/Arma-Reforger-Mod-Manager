@@ -213,7 +213,7 @@ export function UserAdmin({
             <table className="modsets-table admin-records-table users-table" aria-label="Users">
               <thead><tr><th scope="col">User</th><th scope="col">Authentication</th><th scope="col">Last login</th><th scope="col">Actions</th></tr></thead>
               <tbody>{users.filter(user => user.username.toLocaleLowerCase().includes(userSearch.trim().toLocaleLowerCase())).map((user) => {
-                const memberships = groups.filter(group => group.user_ids.includes(user.id));
+                const memberships = groups.filter(group => group.user_ids.includes(user.id) || group.oidc_user_ids?.includes(user.id));
                 return <tr key={user.id}>
                   <td className="modset-name-cell">
                     <div className="user-row-header">
@@ -340,12 +340,14 @@ export function UserAdmin({
                 )}
                 <ResourceStatus state={groupsLoad} label="group memberships" />
                 {groupError && !groupsLoad.error && <p role="alert">{groupError}</p>}
+                {groups.some(group => group.oidc_user_ids?.includes(editUser.id)) && <p className="muted">Checkboxes edit manual membership. OIDC memberships are synced at sign-in.</p>}
                 <fieldset className="group-options"><legend>Groups</legend>
                   {groups.length === 0 && <p className="muted">No groups available. Create groups in the Groups section.</p>}
                   {groups.map(group => <label className="checkbox-row" key={group.id}>
                     <input type="checkbox" checked={editGroupIds.includes(group.id)} disabled={loading}
                       onChange={event => setEditGroupIds(event.target.checked ? [...editGroupIds, group.id] : editGroupIds.filter(id => id !== group.id))} />
                     {group.name}
+                    {group.oidc_user_ids?.includes(editUser.id) && <span className="resource-info-badge">OIDC</span>}
                   </label>)}
                 </fieldset>
                 <div className="dialog-actions dialog-actions-with-delete">

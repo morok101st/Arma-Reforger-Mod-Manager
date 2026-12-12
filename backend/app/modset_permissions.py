@@ -4,18 +4,26 @@ from fastapi import HTTPException
 from sqlalchemy import delete, exists, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.models import Group, GroupMembership, ModSet, ModSetGroupPermission, User
+from app.config import get_settings
+from app.models import Group, GroupMembership, ModSet, ModSetGroupPermission, OidcGroupMembership, User
 from app.schemas_groups import GroupPermission
 
 
 def accessible_modset_filter(user: User, *, write: bool = False):
     if user.role == "admin":
         return true()
-    grant = exists(select(ModSetGroupPermission.modset_id).join(
-        GroupMembership, GroupMembership.group_id == ModSetGroupPermission.group_id,
-    ).where(
+    memberships = select(GroupMembership.group_id).where(GroupMembership.user_id == user.id)
+    settings = get_settings()
+    issuer = (settings.oidc_issuer_url or "").rstrip("/")
+    if settings.oidc_enabled and settings.oidc_group_mapping and issuer and (user.oidc_issuer or "").rstrip("/") == issuer:
+        memberships = memberships.union_all(
+            select(OidcGroupMembership.group_id).where(OidcGroupMembership.user_id == user.id)
+            .join(Group, Group.id == OidcGroupMembership.group_id)
+            .where(Group.name.in_(set(settings.oidc_group_mapping.values())))
+        )
+    grant = exists(select(ModSetGroupPermission.modset_id).where(
         ModSetGroupPermission.modset_id == ModSet.id,
-        GroupMembership.user_id == user.id,
+        ModSetGroupPermission.group_id.in_(memberships),
         *([ModSetGroupPermission.permission == "write"] if write else []),
     ))
     return or_(ModSet.owner_user_id == user.id, grant)

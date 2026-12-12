@@ -1,9 +1,11 @@
+import json
 from functools import lru_cache
+from typing import Annotated
 from urllib.parse import urljoin
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -27,6 +29,21 @@ class Settings(BaseSettings):
     oidc_scopes: str = "openid email profile"
     oidc_username_claim: str = "preferred_username"
     oidc_email_claim: str = "email"
+    oidc_group_mapping: Annotated[dict[str, str], NoDecode] = Field(default_factory=dict)
+
+    @field_validator("oidc_group_mapping", mode="before")
+    @classmethod
+    def parse_oidc_group_mapping(cls, value: object) -> object:
+        if isinstance(value, str):
+            return json.loads(value) if value.strip() else {}
+        return value
+
+    @field_validator("oidc_group_mapping")
+    @classmethod
+    def validate_oidc_group_mapping(cls, mapping: dict[str, str]) -> dict[str, str]:
+        if any(not source.strip() or not target.strip() for source, target in mapping.items()):
+            raise ValueError("OIDC_GROUP_MAPPING requires non-empty group names")
+        return mapping
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 

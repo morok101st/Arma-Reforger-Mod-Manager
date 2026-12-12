@@ -24,6 +24,7 @@ class GroupWrite(BaseModel):
 class GroupRead(GroupSummary):
     description: str
     user_ids: list[int]
+    oidc_user_ids: list[int] = Field(default_factory=list)
 
 
 class GroupModsetGrant(BaseModel):

@@ -15,7 +15,8 @@ router = APIRouter(tags=["groups"])
 
 def group_read(group: Group) -> GroupRead:
     return GroupRead(id=group.id, name=group.name, description=group.description,
-                     user_ids=sorted(member.user_id for member in group.memberships))
+                     user_ids=sorted(member.user_id for member in group.memberships),
+                     oidc_user_ids=sorted(member.user_id for member in group.oidc_memberships))
 
 
 @router.get("/groups", response_model=list[GroupSummary])
@@ -26,7 +27,7 @@ def list_group_choices(db: Session = Depends(get_db), _: User = Depends(require_
 
 @router.get("/admin/groups", response_model=list[GroupOverview])
 def list_groups(db: Session = Depends(get_db), _: User = Depends(require_admin_user)):
-    groups = db.scalars(select(Group).options(selectinload(Group.memberships)).order_by(func.lower(Group.name), Group.id)).all()
+    groups = db.scalars(select(Group).options(selectinload(Group.memberships), selectinload(Group.oidc_memberships)).order_by(func.lower(Group.name), Group.id)).all()
     grants_by_group: dict[int, list[GroupModsetGrant]] = {}
     grants = db.execute(
         select(ModSetGroupPermission.group_id, ModSet.id, ModSet.name, ModSetGroupPermission.permission)
