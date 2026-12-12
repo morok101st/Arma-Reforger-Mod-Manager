@@ -7,7 +7,7 @@ It stores mod data per user-owned modset, regularly refreshes Workshop metadata,
 
 *Current `main` interface with fictional demonstration data. [More screenshots](docs/screenshots.md).*
 
-**Current release: 1.1.1.** Adds drag-and-drop export ordering and improves the Workspace and mod details. Deployment examples select `1.1.1`. See the [release notes](docs/releases/1.1.1.md) and [upgrade guide](docs/upgrading.md).
+**Current release: 1.1.2.** Adds optional OIDC group mapping for modset access. See the [release notes](docs/releases/1.1.2.md) and [upgrade guide](docs/upgrading.md).
 
 [User guide](docs/user-guide.md) · [Documentation index](docs/README.md) · [Upgrade guide](docs/upgrading.md) · [Wiki](https://github.com/morok101st/Arma-Reforger-Mod-Manager/wiki)
 
@@ -224,7 +224,7 @@ The UI manages export order as a list with positions **1, 2, 3…**.
 - Adding a mod or changing a mod's installed version returns quickly in the UI. The request only waits for the initial Workshop scrape when a new mod is added; reliable version checks through Reforger and follow-up dependency metadata refreshes run through a small deduplicated backend queue with two workers.
 - Automatic scheduled checks use scraping only. Use the manual refresh button on a mod when you explicitly want a reliable latest-version check through the Reforger CLI metadata service.
 - Local production files intentionally remain unversioned: `.env`, `docker-compose.yml`.
-- The example compose file uses GHCR images pinned by `ARMM_IMAGE_TAG` (currently `1.1.1`) and does not build locally. Use a source build only when reviewing changes beyond a published release.
+- The example compose file uses GHCR images pinned by `ARMM_IMAGE_TAG` (currently `1.1.2`) and does not build locally. Use a source build only when reviewing changes beyond a published release.
 
 ### Optional OIDC login
 
@@ -248,7 +248,7 @@ https://armm.example.com/api/auth/oidc/callback
 
 If `OIDC_REDIRECT_URI` is set, it overrides the URI derived from `ARMM_PUBLIC_URL`. Keep `OIDC_SCOPES` at `openid email profile` unless the provider requires a different scope set. ARMM uses the issuer and subject claim as the stable identity and does not auto-link existing local users by email.
 
-For optional group matching, see [OIDC group mapping](docs/oidc-group-mapping.md). It requires a source build until included in a published release.
+For optional group matching, see [OIDC group mapping](docs/oidc-group-mapping.md).
 
 No OIDC logout callback URL is required for the current implementation. ARMM logout only clears the local ARMM session cookie through `POST /api/auth/logout`; it does not call the provider's single logout or end-session endpoint. For Authentik and similar providers, configure only the redirect URI above unless a future ARMM release adds RP-initiated logout.
 
