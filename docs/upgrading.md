@@ -1,6 +1,6 @@
 # Upgrading ARMM
 
-Tracked image examples select **1.1.1**. Keep your PostgreSQL volume and `ARMM_SECRET_KEY`, set `ARMM_IMAGE_TAG=1.1.1`, then pull and recreate the ARMM services. See the [release notes](releases/1.1.1.md).
+Tracked image examples select **1.1.2**. Keep your PostgreSQL volume and `ARMM_SECRET_KEY`, set `ARMM_IMAGE_TAG=1.1.2`, then pull and recreate the ARMM services. See the [release notes](releases/1.1.2.md).
 
 | Starting point | Changes requiring attention | Detailed guide |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ Tracked image examples select **1.1.1**. Keep your PostgreSQL volume and `ARMM_S
 | 0.2.8 → 1.0.0 | ARMM version and release notices, Sync access deletion and runtime/security updates. No new database migration. | [Release notes](releases/1.0.0.md) |
 | 1.0.0 → 1.1.0 | Workspace and administration redesign, group grant visibility, and separate Sync access enable, disable and key renewal actions. No new migration. | [Release notes](releases/1.1.0.md) |
 | 1.1.0 → 1.1.1 | Export order drag-and-drop and Workspace refinements. No new migration. | [Release notes](releases/1.1.1.md) |
+| 1.1.1 → 1.1.2 | Optional OIDC group mapping. The backend adds the OIDC membership table automatically. | [Release notes](releases/1.1.2.md) |
 
 The redesign, URL navigation, resource recovery and atomic user update add no schema migration. Persistent manual jobs add `002_mod_refresh_jobs`; it runs automatically at startup. No new required environment variables or additional service is needed.
 

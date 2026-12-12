@@ -1,6 +1,6 @@
 # OIDC group mapping
 
-Group mapping lets an identity provider manage who belongs to an ARMM group. Modset owners and ARMM administrators still decide which groups get **Read** or **Write** access to each modset. Mapping is optional and available in source builds containing this feature. The published 1.1.1 images do not include it.
+Group mapping lets an identity provider manage who belongs to an ARMM group. Modset owners and ARMM administrators still decide which groups get **Read** or **Write** access to each modset. Mapping is optional and available starting in ARMM 1.1.2.
 
 ## Set up ARMM
 
