@@ -92,6 +92,7 @@ class User(Base):
 
     active_modset: Mapped["ModSet | None"] = relationship(back_populates="active_users", foreign_keys="User.active_modset_id")
     owned_modsets: Mapped[list["ModSet"]] = relationship(back_populates="owner", foreign_keys="ModSet.owner_user_id")
+    oidc_group_memberships: Mapped[list["OidcGroupMembership"]] = relationship(cascade="all, delete-orphan")
     group_memberships: Mapped[list["GroupMembership"]] = relationship(cascade="all, delete-orphan", back_populates="user")
 
 
@@ -121,6 +122,7 @@ class Group(Base):
     name: Mapped[str] = mapped_column(String(120), unique=True)
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     memberships: Mapped[list["GroupMembership"]] = relationship(cascade="all, delete-orphan", back_populates="group")
+    oidc_memberships: Mapped[list["OidcGroupMembership"]] = relationship(cascade="all, delete-orphan")
     modset_permissions: Mapped[list["ModSetGroupPermission"]] = relationship(cascade="all, delete-orphan", back_populates="group")
 
 
@@ -131,6 +133,13 @@ class GroupMembership(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
     group: Mapped[Group] = relationship(back_populates="memberships")
     user: Mapped[User] = relationship(back_populates="group_memberships")
+
+
+class OidcGroupMembership(Base):
+    __tablename__ = "oidc_group_memberships"
+
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
 Index("uq_groups_name_lower", func.lower(Group.name), unique=True)

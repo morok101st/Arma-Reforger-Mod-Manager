@@ -13,11 +13,11 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 from fastapi import HTTPException, Request, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import User
+from app.models import Group, OidcGroupMembership, User
 from app.modset_service import ensure_user_active_modset
 
 OIDC_STATE_COOKIE_NAME = "armm_oidc_state"
@@ -117,6 +117,8 @@ async def handle_oidc_callback(request: Request, response: Response, db: Session
     user, created = _get_or_create_oidc_user(db, claims)
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User is disabled")
+    _sync_oidc_groups(db, user.id, claims, settings.oidc_group_mapping)
+    db.flush()
     user.last_login_at = datetime.now(timezone.utc)
     ensure_user_active_modset(db, user)
     db.commit()
@@ -131,7 +133,9 @@ def _get_or_create_oidc_user(db: Session, claims: dict[str, Any]) -> tuple[User,
     if not issuer or not subject:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="OIDC identity is missing issuer or subject")
 
-    user = db.scalar(select(User).where(User.oidc_issuer == issuer, User.oidc_subject == subject))
+    user = db.scalar(
+        select(User).where(User.oidc_issuer == issuer, User.oidc_subject == subject).with_for_update()
+    )
     if user:
         email = claims.get(settings.oidc_email_claim)
         if isinstance(email, str) and email:
@@ -152,6 +156,29 @@ def _get_or_create_oidc_user(db: Session, claims: dict[str, Any]) -> tuple[User,
     db.add(user)
     db.flush()
     return user, True
+
+
+def _sync_oidc_groups(db: Session, user_id: int, claims: dict[str, Any], mapping: dict[str, str]) -> None:
+    desired_ids: set[int] = set()
+    if mapping:
+        groups = claims.get("groups")
+        if not isinstance(groups, list) or any(not isinstance(group, str) or not group.strip() for group in groups):
+            raise HTTPException(status_code=502, detail="OIDC group mapping requires a groups claim with a list of group names")
+
+        targets = set(mapping.values())
+        group_ids = dict(db.execute(select(Group.name, Group.id).where(Group.name.in_(targets))).all())
+        missing = targets - group_ids.keys()
+        if missing:
+            raise HTTPException(status_code=502, detail=f"OIDC group mapping references unknown ARMM groups: {', '.join(sorted(missing))}")
+        desired_ids = {group_ids[mapping[group]] for group in groups if group in mapping}
+
+    current_ids = set(db.scalars(select(OidcGroupMembership.group_id).where(OidcGroupMembership.user_id == user_id)))
+    removed_ids = current_ids - desired_ids
+    if removed_ids:
+        db.execute(delete(OidcGroupMembership).where(
+            OidcGroupMembership.user_id == user_id, OidcGroupMembership.group_id.in_(removed_ids),
+        ))
+    db.add_all(OidcGroupMembership(user_id=user_id, group_id=group_id) for group_id in desired_ids - current_ids)
 
 
 def _username_from_claims(claims: dict[str, Any]) -> str:

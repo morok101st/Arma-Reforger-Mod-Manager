@@ -70,7 +70,7 @@ class Upgrade027Mixin:
                             self.assertEqual(client.get(f"/modsets/{mid}/export").json(),exports[mid])
                 self.assertEqual(self.snapshot(),before)
             with self.engine.connect() as conn:
-                self.assertEqual(conn.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar(),6)
+                self.assertEqual(conn.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar(),7)
                 self.assertEqual(conn.execute(text("SELECT COUNT(*) FROM modset_sync_access")).scalar(),0)
             with Session(self.engine) as db:
                 self.assertEqual(decode_session_token(token)["sv"],db.get(User,1).session_version)

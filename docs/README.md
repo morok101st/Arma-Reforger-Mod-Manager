@@ -9,6 +9,7 @@ These pages describe **1.1.1**. Deployment examples select `1.1.1`. See the [rel
 | Review the interface | [Screenshots and provenance](screenshots.md) |
 | Understand services and jobs | [Architecture](architecture.md) |
 | Connect a desktop sync app | [Sync access and import format](sync-access.md) |
+| Map identity-provider groups to modset access | [OIDC group mapping](oidc-group-mapping.md) (unreleased) |
 | Integrate an API client | [API and automation](api.md) |
 | Upgrade an existing installation | [Upgrade overview](upgrading.md) |
 | Migrate group access from 0.2.4 | [Group sharing and recovery](group-sharing-upgrade.md) |

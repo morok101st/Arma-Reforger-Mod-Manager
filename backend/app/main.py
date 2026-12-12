@@ -29,7 +29,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     Base.metadata.create_all(
         bind=engine,
         tables=[table for table in Base.metadata.tables.values() if table.name not in {
-            "discord_webhook_modsets", "groups", "group_memberships", "modset_group_permissions", "mod_refresh_jobs", "modset_export_orders", "modset_sync_access",
+            "discord_webhook_modsets", "groups", "group_memberships", "oidc_group_memberships", "modset_group_permissions", "mod_refresh_jobs", "modset_export_orders", "modset_sync_access",
         }],
     )
     migrate_schema(engine)

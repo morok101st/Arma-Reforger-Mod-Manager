@@ -35,6 +35,7 @@ def test_settings(**overrides):
         "oidc_scope_list": ["openid", "email", "profile"],
         "oidc_username_claim": "preferred_username",
         "oidc_email_claim": "email",
+        "oidc_group_mapping": {},
         "effective_oidc_redirect_uri": None,
     }
     values.update(overrides)

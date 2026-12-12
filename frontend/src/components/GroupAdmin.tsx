@@ -17,6 +17,7 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
   const [name, setName] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [userIds, setUserIds] = React.useState<number[]>([]);
+  const oidcUserIds = editing && editing !== "new" ? editing.oidc_user_ids ?? [] : [];
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const deleteButtonRef = React.useRef<HTMLButtonElement>(null);
   const cancelDeleteRef = React.useRef<HTMLButtonElement>(null);
@@ -48,7 +49,7 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
     {data.groups.length > 0 && <table className="modsets-table admin-records-table groups-table" aria-label="Groups">
       <thead><tr><th scope="col">Group</th><th scope="col">Modsets</th><th scope="col">Actions</th></tr></thead>
       <tbody>{data.groups.map(group => {
-        const memberCount = group.user_ids.length;
+        const memberCount = new Set([...group.user_ids, ...(group.oidc_user_ids ?? [])]).size;
         return <tr key={group.id}>
           <td className="modset-name-cell">
             <div className="user-row-header">
@@ -84,9 +85,11 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
         <label>Name<input ref={createNameRef} maxLength={120} value={name} onChange={event => setName(event.target.value)} required /></label>
         <label>Description<textarea maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} /></label>
         {users.length > 8 && <label>Find members<input type="search" value={memberSearch} onChange={event => setMemberSearch(event.target.value)} placeholder="Username" /></label>}
-        <fieldset className="group-options"><legend>Members ({userIds.length})</legend><div className="group-member-list">{users.filter(user => user.username.toLocaleLowerCase().includes(memberSearch.trim().toLocaleLowerCase())).map(user => <label className="checkbox-row" key={user.id}>
+        {oidcUserIds.length > 0 && <p className="muted">Checkboxes edit manual membership. OIDC memberships are synced at sign-in.</p>}
+        <fieldset className="group-options"><legend>Members ({new Set([...userIds, ...oidcUserIds]).size})</legend><div className="group-member-list">{users.filter(user => user.username.toLocaleLowerCase().includes(memberSearch.trim().toLocaleLowerCase())).map(user => <label className="checkbox-row" key={user.id}>
           <input type="checkbox" checked={userIds.includes(user.id)} disabled={data.loading} onChange={event => setUserIds(event.target.checked ? [...userIds, user.id] : userIds.filter(id => id !== user.id))} />
           {user.username}{!user.is_active ? " (disabled)" : ""}
+          {oidcUserIds.includes(user.id) && <span className="resource-info-badge">OIDC</span>}
         </label>)}</div></fieldset>
         <div className="dialog-actions dialog-actions-with-delete">
           {editing !== "new" && <button className="secondary-button compact danger-button" type="button" disabled={data.loading} ref={deleteButtonRef} onClick={() => setConfirmDelete(true)}>Delete</button>}
