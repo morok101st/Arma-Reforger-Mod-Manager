@@ -116,7 +116,7 @@ async def api_update_user_mod(
     if not mod:
         raise HTTPException(status_code=404, detail="Mod not found")
     if should_refresh_in_background:
-        schedule_mod_metadata_refresh(mod_id, effective_modset_id)
+        schedule_mod_metadata_refresh(mod_id, effective_modset_id, dependencies_first=True)
     audit_mod_updated(
         db,
         mod_id=mod_id,

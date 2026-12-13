@@ -62,13 +62,28 @@ export function useMods({
     [mods, selected?.dependencies],
   );
 
-  const loadMods = React.useCallback(async () => {
+  const loadMods = React.useCallback(async (quiet = false) => {
     if (!authUser || !activeModsetId) return [];
     return modsLoad.run(() => api.listMods(activeModsetId), data => {
       setMods(data);
       setSelectedId(current => current && data.some(mod => mod.id === current) ? current : data[0]?.id ?? null);
-    });
+    }, quiet);
   }, [activeModsetId, api, authUser?.id, modsLoad.run]);
+
+  const metadataPending = mods.some(mod => mod.metadata_refresh_pending);
+  React.useEffect(() => {
+    if (!scope || !metadataPending || modsLoad.loading) return;
+    let active = true;
+    let timer: number;
+    const poll = () => {
+      timer = window.setTimeout(async () => {
+        await loadMods(true).catch(() => null);
+        if (active) poll();
+      }, 2000);
+    };
+    poll();
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [scope, metadataPending, modsLoad.loading, loadMods]);
 
   const loadModsetActivity = React.useCallback(async (page = 0) => {
     if (!authUser || !activeModsetId) return [];
@@ -110,9 +125,10 @@ export function useMods({
     setSavedVersion(null);
   }, [scope, selected?.id]);
 
+  const latestChangelogVersion = changelogEntries[0]?.version;
   React.useEffect(() => {
-    setExpandedChangelogVersions(changelogEntries[0] ? new Set([changelogEntries[0].version]) : new Set());
-  }, [selected?.id, changelogEntries]);
+    setExpandedChangelogVersions(latestChangelogVersion ? new Set([latestChangelogVersion]) : new Set());
+  }, [selected?.id, latestChangelogVersion]);
 
   const openMod = React.useCallback((id: string) => {
     setSelectedId(id);

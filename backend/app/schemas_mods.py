@@ -53,6 +53,7 @@ class ModRead(BaseModel):
     summary: str | None
     description: str | None
     latest_version: str | None
+    metadata_refresh_pending: bool = False
     game_version: str | None
     size: str | None
     dependencies: list[DependencyRead]

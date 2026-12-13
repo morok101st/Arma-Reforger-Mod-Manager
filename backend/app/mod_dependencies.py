@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from typing import Protocol
 
 from sqlalchemy import func, select
@@ -24,7 +25,10 @@ async def track_and_refresh_dependencies_for_installed_mod(db: Session, mod: Mod
     await synchronize_dependency_tracking_for_modset(db, modset_id, metadata_provider)
 
 
-async def synchronize_dependency_tracking_for_modset(db: Session, modset_id: int, metadata_provider: WorkshopMetadataProvider) -> None:
+async def synchronize_dependency_tracking_for_modset(
+    db: Session, modset_id: int, metadata_provider: WorkshopMetadataProvider,
+    *, on_crawled: Callable[[ScrapedMod], None] | None = None,
+) -> None:
     refreshed_ids: set[str] = set()
     for _ in range(20):
         dependency_ids_to_refresh = [
@@ -35,7 +39,7 @@ async def synchronize_dependency_tracking_for_modset(db: Session, modset_id: int
         if not dependency_ids_to_refresh:
             return
         refreshed_ids.update(dependency_ids_to_refresh)
-        await refresh_dependency_mods(db, dependency_ids_to_refresh, metadata_provider)
+        await refresh_dependency_mods(db, dependency_ids_to_refresh, metadata_provider, on_crawled=on_crawled)
 
 
 def synchronize_dependency_tracking_for_modset_state(db: Session, modset_id: int) -> list[str]:
@@ -104,14 +108,19 @@ def synchronize_dependency_tracking_for_modset_state(db: Session, modset_id: int
     return dependency_ids_to_refresh
 
 
-async def refresh_dependency_mods(db: Session, mod_ids: list[str], metadata_provider: WorkshopMetadataProvider) -> None:
+async def refresh_dependency_mods(
+    db: Session, mod_ids: list[str], metadata_provider: WorkshopMetadataProvider,
+    *, on_crawled: Callable[[ScrapedMod], None] | None = None,
+) -> None:
     for mod_id in dict.fromkeys(mod_ids):
         try:
             scraped = await metadata_provider.fetch_mod(mod_id)
+            if on_crawled:
+                on_crawled(scraped)
             upsert_scraped_mod(db, scraped)
         except Exception:
             # Dependency mappings are already persisted; metadata refresh is best-effort.
-            continue
+            db.rollback()
 
 
 def dependency_mod_id(dependency: DependencyRead, db: Session) -> str | None:
