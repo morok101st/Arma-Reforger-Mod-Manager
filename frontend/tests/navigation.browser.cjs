@@ -177,6 +177,12 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
           added.set(`1:${id}`, { ...mod(id, 1), status: "UNKNOWN", latest_version: null });
         }
       },
+      stageDependency(latest, pending) {
+        added.set("1:DEP", {
+          ...mod("DEP", 1), current_version: null, latest_version: latest,
+          metadata_refresh_pending: pending, status: "NOT_INSTALLED", dependency_origin: true,
+        });
+      },
       finishRefresh(set, id, state, latest) {
         const key = `${set}:${id}`;
         if (latest) latestVersions.set(key, latest);
@@ -428,6 +434,20 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await refresh.click();
       await checking.waitFor();
       await second.close();
+    });
+    await test("dependency metadata appears during a background check without a reload", async (f) => {
+      const p = f.page;
+      f.stageDependency(null, true);
+      await f.start("?modset=1&mod=DEP");
+      const versions = p.locator(".mod-version-comparison");
+      await versions.getByText("Latest version · Checking…", { exact: true }).waitFor();
+      f.stageDependency("2.0", true);
+      await versions.getByText("2.0", { exact: true }).waitFor();
+      await versions.getByText("Latest version · Checking…", { exact: true }).waitFor();
+      f.stageDependency("2.1", false);
+      await versions.getByText("2.1", { exact: true }).waitFor();
+      await versions.getByText("Latest version", { exact: true }).waitFor();
+      await versions.getByText("Not installed", { exact: true }).waitFor();
     });
     await test("the version editor offers one action for the latest version or a pending selection", async (f) => {
       const p = f.page;

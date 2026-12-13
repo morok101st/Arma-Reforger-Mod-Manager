@@ -13,6 +13,7 @@ from app.database import SessionLocal
 from app.discord_webhooks import notify_update_available
 from app.mod_dependencies import (
     dependency_mod_id,
+    synchronize_dependency_tracking_for_modset,
     synchronize_dependency_tracking_for_modset_state,
     track_and_refresh_dependencies_for_installed_mod,
 )
@@ -29,8 +30,8 @@ from app.mod_queries import (
 )
 from app.models import Mod, UserMod, ModSet, ModSetExportOrder
 from app.schemas_mods import ModCreate, ModRead, RefreshResult, UserModUpdate
-from app.scraper import WorkshopScraper
-from app.workshop_provider import get_workshop_metadata_provider
+from app.scraper import ScrapedMod, WorkshopScraper
+from app.workshop_provider import HybridWorkshopMetadataProvider, get_workshop_metadata_provider
 
 
 class ModDeleteBlockedError(Exception):
@@ -42,11 +43,12 @@ class MetadataRefreshJob:
     mod_id: str
     modset_id: int
     send_update_notifications: bool = False
+    dependencies_first: bool = False
 
 
 _METADATA_REFRESH_WORKERS = 2
 _metadata_refresh_queue: queue.Queue[MetadataRefreshJob] = queue.Queue()
-_metadata_refresh_pending: set[tuple[str, int]] = set()
+_metadata_refresh_pending: dict[tuple[str, int, bool], set[str]] = {}
 _metadata_refresh_lock = threading.Lock()
 _metadata_refresh_workers_started = False
 
@@ -175,30 +177,80 @@ async def update_user_mod(
     return read
 
 
-async def refresh_mod_background(mod_id: str, modset_id: int, send_update_notifications: bool = False) -> None:
+async def refresh_mod_background(
+    mod_id: str, modset_id: int, send_update_notifications: bool = False, *, dependencies_first: bool = False,
+) -> None:
     db = SessionLocal()
     try:
-        await refresh_mod(db, mod_id, modset_id, send_update_notifications=send_update_notifications)
+        provider = get_workshop_metadata_provider(get_settings())
+        if not isinstance(provider, HybridWorkshopMetadataProvider):
+            await refresh_mod(db, mod_id, modset_id, send_update_notifications=send_update_notifications)
+            return
+        await refresh_workshop_then_reforger(db, mod_id, modset_id, provider, dependencies_first=dependencies_first)
+        if send_update_notifications:
+            read = get_mod_read(db, mod_id, modset_id)
+            if read:
+                await notify_update_available(db, modset_id, read)
     except Exception as exc:
         print(f"Background metadata refresh failed for mod={mod_id} modset={modset_id}: {exc}", flush=True)
     finally:
         db.close()
 
 
-def schedule_mod_metadata_refresh(mod_id: str, modset_id: int, send_update_notifications: bool = False) -> None:
+async def refresh_workshop_then_reforger(
+    db: Session, mod_id: str, modset_id: int, provider: HybridWorkshopMetadataProvider,
+    *, dependencies_first: bool = False,
+) -> None:
+    crawled: dict[str, ScrapedMod] = {}
+
+    def record_crawl(scraped: ScrapedMod) -> None:
+        crawled[scraped.id] = scraped
+        with _metadata_refresh_lock:
+            pending = _metadata_refresh_pending.get((mod_id, modset_id, dependencies_first))
+            if pending is not None:
+                pending.add(scraped.id)
+
+    if dependencies_first:
+        await synchronize_dependency_tracking_for_modset(db, modset_id, provider.scraper, on_crawled=record_crawl)
+
+    with _metadata_refresh_lock:
+        initial_refresh_pending = dependencies_first and (mod_id, modset_id, False) in _metadata_refresh_pending
+    if not initial_refresh_pending:
+        scraped = await provider.scraper.fetch_mod(mod_id)
+        upsert_scraped_mod(db, scraped)
+        record_crawl(scraped)
+        if get_mod_or_none(db, mod_id, modset_id):
+            await synchronize_dependency_tracking_for_modset(db, modset_id, provider.scraper, on_crawled=record_crawl)
+
+    # Release the read transaction while the external version check runs.
+    db.rollback()
+    confirmed = await provider.confirm_latest_versions(crawled)
+    for confirmed_id in confirmed:
+        result = crawled[confirmed_id]
+        # A newer crawl may have finished while Reforger was working.
+        current = db.scalar(select(Mod.id).where(
+            Mod.id == result.id, Mod.last_checked == result.last_checked,
+        ).with_for_update())
+        if current:
+            upsert_scraped_mod(db, result)
+
+
+def schedule_mod_metadata_refresh(
+    mod_id: str, modset_id: int, send_update_notifications: bool = False, *, dependencies_first: bool = False,
+) -> None:
     global _metadata_refresh_workers_started
 
     normalized_mod_id = mod_id.strip().upper()
-    job_key = (normalized_mod_id, modset_id)
+    job_key = (normalized_mod_id, modset_id, dependencies_first)
     with _metadata_refresh_lock:
         if not _metadata_refresh_workers_started:
             _start_metadata_refresh_workers()
             _metadata_refresh_workers_started = True
         if job_key in _metadata_refresh_pending:
             return
-        _metadata_refresh_pending.add(job_key)
+        _metadata_refresh_pending[job_key] = {normalized_mod_id}
 
-    _metadata_refresh_queue.put(MetadataRefreshJob(normalized_mod_id, modset_id, send_update_notifications))
+    _metadata_refresh_queue.put(MetadataRefreshJob(normalized_mod_id, modset_id, send_update_notifications, dependencies_first))
 
 
 def _start_metadata_refresh_workers() -> None:
@@ -216,11 +268,12 @@ def _metadata_refresh_worker() -> None:
                     job.mod_id,
                     job.modset_id,
                     send_update_notifications=job.send_update_notifications,
+                    dependencies_first=job.dependencies_first,
                 )
             )
         finally:
             with _metadata_refresh_lock:
-                _metadata_refresh_pending.discard((job.mod_id, job.modset_id))
+                _metadata_refresh_pending.pop((job.mod_id, job.modset_id, job.dependencies_first), None)
             _metadata_refresh_queue.task_done()
 
 
@@ -318,7 +371,15 @@ def delete_mod(db: Session, mod_id: str, modset_id: int, deactivate_orphan_depen
 
 
 def list_mods(db: Session, modset_id: int) -> list[ModRead]:
-    return list_mods_query(db, modset_id)
+    with _metadata_refresh_lock:
+        pending = {
+            mod_id for (_, scope, _), mod_ids in _metadata_refresh_pending.items()
+            if scope == modset_id for mod_id in mod_ids
+        }
+    mods = list_mods_query(db, modset_id)
+    for mod in mods:
+        mod.metadata_refresh_pending = mod.id in pending
+    return mods
 
 
 def is_delete_blocked(db: Session, mod_id: str, modset_id: int) -> bool:

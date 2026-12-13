@@ -24,13 +24,19 @@ class HybridWorkshopMetadataProvider:
     async def fetch_mods(self, mod_ids: list[str]) -> dict[str, ScrapedMod]:
         normalized_ids = [mod_id.strip().upper() for mod_id in mod_ids if mod_id.strip()]
         scraped_mods = {mod_id: await self.scraper.fetch_mod(mod_id) for mod_id in normalized_ids}
-        reforger_mods = await self.reforger.fetch_mods(normalized_ids)
-
-        for mod_id, scraped in scraped_mods.items():
-            latest_version = reforger_mods.get(mod_id).latest_version if mod_id in reforger_mods else None
-            if latest_version:
-                _apply_reliable_latest_version(scraped, latest_version)
+        await self.confirm_latest_versions(scraped_mods)
         return scraped_mods
+
+    async def confirm_latest_versions(self, scraped_mods: dict[str, ScrapedMod]) -> set[str]:
+        reforger_mods = await self.reforger.fetch_mods(list(scraped_mods))
+        changed = set()
+        for mod_id, scraped in scraped_mods.items():
+            result = reforger_mods.get(mod_id)
+            if result and result.latest_version:
+                if result.latest_version != scraped.latest_version:
+                    changed.add(mod_id)
+                _apply_reliable_latest_version(scraped, result.latest_version)
+        return changed
 
 
 def _apply_reliable_latest_version(scraped: ScrapedMod, latest_version: str) -> None:

@@ -21,7 +21,14 @@ export function useLoadState(scope: string | null) {
   const [state, setState] = React.useState({ scope, loading: false, loaded: false, error: null as string | null });
   React.useEffect(() => { mounted.current = true; return () => { mounted.current = false; requestId.current++; }; }, []);
 
-  const run = React.useCallback(<T,>(fetchData: () => Promise<T>, apply: (data: T) => void): Promise<T> => {
+  const run = React.useCallback(<T,>(fetchData: () => Promise<T>, apply: (data: T) => void, quiet = false): Promise<T> => {
+    if (quiet) {
+      const request = requestId.current;
+      return fetchData().then(data => {
+        if (mounted.current && latestScope.current === scope && request === requestId.current) apply(data);
+        return data;
+      });
+    }
     async function execute(): Promise<T> {
       if (!mounted.current || latestScope.current !== scope) throw new DOMException("The view changed.", "AbortError");
       const request = ++requestId.current;

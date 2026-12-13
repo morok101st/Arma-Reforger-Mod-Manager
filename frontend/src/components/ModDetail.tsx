@@ -388,7 +388,7 @@ export function ModDetail({
         {selected.status !== "NOT_INSTALLED" && <div className={`mod-version-status ${selected.status.toLowerCase()}`}><StatusIcon status={selected.status} /><strong>{statusLabel(selected.status)}</strong></div>}
         <div className="mod-version-comparison">
           <div><span>Installed version</span><strong className={selected.current_version ? undefined : "version-unavailable"}>{selected.current_version ?? "Not installed"}</strong></div>
-          <div><span>Latest version</span><strong className={latestVersionChanged ? "latest-version-highlight" : selected.latest_version ? undefined : "version-unavailable"}>{selected.latest_version ?? "Unavailable"}</strong></div>
+          <div><span>{selected.metadata_refresh_pending ? "Latest version · Checking…" : "Latest version"}</span><strong className={latestVersionChanged ? "latest-version-highlight" : selected.latest_version ? undefined : "version-unavailable"}>{selected.latest_version ?? "Unavailable"}</strong></div>
         </div>
         {compactLayout && <div className="mod-version-actions">{versionActions}</div>}
         {selected.parent_modset_id && <p className="muted mod-inheritance-note">

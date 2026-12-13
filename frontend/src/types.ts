@@ -104,6 +104,7 @@ export type Mod = {
   summary: string | null;
   description: string | null;
   latest_version: string | null;
+  metadata_refresh_pending?: boolean;
   game_version: string | null;
   size: string | null;
   dependencies: Dependency[];
