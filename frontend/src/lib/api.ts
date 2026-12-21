@@ -27,6 +27,8 @@ export type ReleaseStatus = {
   update: { version: string; url: string } | null;
 };
 
+export type ModVersionSelection = { id: string; current_version: string; latest_version: string };
+
 export type SyncSettings = {name: string; baseUrl: string; gameServer?: {host: string; port: number; passwordRequired: boolean}};
 export type SyncAccessStatus = {configuration: SyncSettings | null; downloadable: boolean; key_available: boolean; enabled: boolean; usable: boolean; can_enable: boolean; created_at: string | null; last_used_at: string | null; base_url: string};
 export type SyncAccessOverview = SyncAccessStatus & {modset_id: number; modset_name: string; owner_username: string | null; parent_modset_id: number | null; parent_modset_name: string | null; created_by: string | null};
@@ -182,6 +184,11 @@ export function createApiClient(onUnauthorized?: () => void) {
         : basePath;
       const response = await request(path, { method: "PATCH", json: payload });
       return readJsonOrThrow<Mod>(response, "Could not update mod.");
+    },
+    async updateModVersions(modsetId: number, selection: ModVersionSelection[]) {
+      const response = await request(`/modsets/${modsetId}/version-updates`, { method: "POST", json: selection });
+      if (response.status === 409) return null;
+      return readJsonOrThrow<{ updated: number }>(response, "Could not update mod versions.");
     },
     async previewExportOrder(id: number, mode: "parent" | "independent", parentId: number) {
       return readJsonOrThrow<ModsetExport>(await request(`/modsets/${id}/order-preview?mode=${mode}&parent_modset_id=${parentId}`), "Could not preview export order.");

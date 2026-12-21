@@ -50,7 +50,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       name: `${set === 1 ? "Operations" : "Reserve"} ${id}`,
       current_version: installedVersions.get(`${set}:${id}`) ?? "1.0",
       latest_version: latestVersions.get(`${set}:${id}`) ?? "2.0",
-      status: "UPDATE_AVAILABLE",
+      status: installedVersions.get(`${set}:${id}`) === (latestVersions.get(`${set}:${id}`) ?? "2.0")
+        ? "UP_TO_DATE" : "UPDATE_AVAILABLE",
       dependencies: [],
       dependents: [],
       versions: [],
@@ -139,6 +140,15 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       else if (path.match(/^\/modsets\/\d+\/activate$/)) {
         active = Number(path.split("/")[2]);
         data = user();
+      } else if (path.match(/^\/modsets\/\d+\/version-updates$/)) {
+        const target = Number(path.split("/")[2]);
+        const changes = req.postDataJSON();
+        if (changes.some(change => mod(change.id, target).latest_version !== change.latest_version)) {
+          await route.fulfill({ status: 409, json: { detail: "Versions changed" } });
+          return;
+        }
+        for (const change of changes) installedVersions.set(`${target}:${change.id}`, change.latest_version);
+        data = { updated: changes.length };
       } else if (path === "/mods" && method === "POST") {
         data = mod(req.postDataJSON().id, set);
         added.set(`${set}:${data.id}`, data);
@@ -182,6 +192,9 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
           ...mod("DEP", 1), current_version: null, latest_version: latest,
           metadata_refresh_pending: pending, status: "NOT_INSTALLED", dependency_origin: true,
         });
+      },
+      setLatestVersion(id, version) {
+        latestVersions.set(`1:${id}`, version);
       },
       finishRefresh(set, id, state, latest) {
         const key = `${set}:${id}`;
@@ -291,16 +304,22 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert.equal(await rows.count(), 1);
     });
     await test("workspace toolbar wraps its actions as a group", async ({ page, start }) => {
-      await page.setViewportSize({ width: 1100, height: 900 });
+      await page.setViewportSize({ width: 1440, height: 900 });
       await start("?modset=1");
       const selector = page.getByRole("combobox", { name: "Active modset" });
       const exportButton = page.getByRole("button", { name: "Export Modset" });
       const addButton = page.getByRole("button", { name: "Add mod" });
-      await selector.waitFor();
+      const reviewButton = page.getByRole("button", { name: "Review updates" });
+      await reviewButton.waitFor();
       const bottom = box => box.y + box.height;
       assert.equal(bottom(await selector.boundingBox()), bottom(await exportButton.boundingBox()));
+      assert((await reviewButton.boundingBox()).x < (await exportButton.boundingBox()).x);
+      await page.setViewportSize({ width: 1100, height: 900 });
+      assert.equal(bottom(await reviewButton.boundingBox()), bottom(await exportButton.boundingBox()));
+      assert.equal(bottom(await exportButton.boundingBox()), bottom(await addButton.boundingBox()));
       await page.setViewportSize({ width: 390, height: 844 });
       assert(bottom(await selector.boundingBox()) < (await exportButton.boundingBox()).y);
+      assert(bottom(await reviewButton.boundingBox()) < (await exportButton.boundingBox()).y);
       assert.equal(bottom(await exportButton.boundingBox()), bottom(await addButton.boundingBox()));
     });
     await test("selected mod connector follows the list scroll position", async ({ page, start }) => {
@@ -472,6 +491,34 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.goBack();
       await selected.getByText("Operations ABC").waitFor();
       await p.waitForFunction(() => document.querySelector(".mod-list").scrollTop === 0);
+    });
+    await test("review updates keeps unchecked mods and asks for confirmation again when versions change", async (f) => {
+      const p = f.page;
+      f.stageDependency("2.0", false);
+      await f.start("?modset=1");
+      const button = p.getByRole("button", { name: "Review updates" });
+      await button.click();
+      const dialog = p.getByRole("dialog", { name: "Review updates" });
+      const abc = dialog.getByRole("checkbox", { name: /Operations ABC/ });
+      const def = dialog.getByRole("checkbox", { name: /Operations DEF/ });
+      assert.equal(await dialog.getByRole("checkbox").count(), 2);
+      assert.equal(await abc.isChecked(), true);
+      assert.equal(await def.isChecked(), true);
+      await def.uncheck();
+      f.setLatestVersion("ABC", "3.0");
+      await dialog.getByRole("button", { name: "Update 1 mod", exact: true }).click();
+      await dialog.getByRole("alert").getByText(/Review the refreshed list/).waitFor();
+      assert.equal(await abc.isChecked(), false);
+      await dialog.getByText("1.0 → 3.0").waitFor();
+      await abc.check();
+      await dialog.getByRole("button", { name: "Update 1 mod", exact: true }).click();
+      await p.getByText("1 mod updated.", { exact: true }).waitFor();
+      await dialog.waitFor({ state: "hidden" });
+      await button.click();
+      assert.equal(await dialog.getByRole("checkbox").count(), 1);
+      assert.equal(await def.isChecked(), true);
+      await dialog.getByRole("button", { name: "Update 1 mod", exact: true }).click();
+      await button.waitFor({state: "hidden"});
     });
     await test("the version editor offers one action for the latest version or a pending selection", async (f) => {
       const p = f.page;

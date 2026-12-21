@@ -1,5 +1,5 @@
 import React from "react";
-import { Download, Home, Layers3, LogOut, Menu, Moon, Plus, Shield, Sun, User } from "lucide-react";
+import { Download, Home, Layers3, LogOut, Menu, Moon, Plus, RefreshCw, Shield, Sun, User } from "lucide-react";
 
 import { AddModDialog } from "./components/AddModDialog";
 import { BrandLogo } from "./components/BrandLogo";
@@ -12,6 +12,7 @@ import { ModsetManagement } from "./components/ModsetManagement";
 import { CustomSelect, focusableElements } from "./components/common";
 import { ResourceStatus } from "./components/ResourceStatus";
 import { ReleaseInfo } from "./components/ReleaseInfo";
+import { ReviewUpdatesDialog, versionUpdateCandidates } from "./components/ReviewUpdatesDialog";
 import { Sidebar } from "./components/Sidebar";
 import { UserAdmin } from "./components/UserAdmin";
 import { useAppController } from "./hooks/useAppController";
@@ -36,6 +37,10 @@ export function App() {
   const adminSection = view.adminSection;
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
   const [filterCue, setFilterCue] = React.useState(0);
+  const [reviewModsetId, setReviewModsetId] = React.useState<number | null>(null);
+  const [updateNotice, setUpdateNotice] = React.useState<{ modsetId: number; count: number } | null>(null);
+  const updateCandidates = React.useMemo(() => versionUpdateCandidates(mods.mods), [mods.mods]);
+  React.useEffect(() => { setReviewModsetId(null); setUpdateNotice(null); }, [view.route]);
   React.useEffect(() => {
     function dismissMenus(event: MouseEvent) {
       const target = event.target;
@@ -231,10 +236,31 @@ export function App() {
               onChange={id => { if (id) { handleActivateModset(id); } }} disabled={actions.loading || !modsetsReady || !modsets.modsets.length} ariaLabel="Active modset" /></label>
           </div>
           <div className="workspace-actions">
+            {view.showDashboard && canEdit && activeModset && updateCandidates.length > 0 &&
+              <button className="secondary-button compact review-updates-button" type="button" disabled={actions.loading}
+                onClick={() => { setUpdateNotice(null); setReviewModsetId(activeModset.id); }}>
+                <RefreshCw size={16} /> Review updates
+              </button>}
             <button className="secondary-button compact" type="button" disabled={!modsetsReady || !modsReady || !activeModset || actions.loading} onClick={() => activeModset && actions.exportModset(activeModset.id, activeModset.name).catch(() => null)}><Download size={16} /> Export Modset</button>
             <button className="primary-button compact" type="button" disabled={!canEdit || actions.loading} onClick={handleShowAddMod}><Plus size={16} /> Add mod</button>
           </div>
         </header>}
+        {view.showDashboard && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
+          modsetName={activeModset.name}
+          initialCandidates={updateCandidates}
+          onClose={() => setReviewModsetId(null)}
+          onReload={() => mods.loadMods(true)}
+          onApply={async selection => {
+            const result = await auth.api.updateModVersions(activeModset.id, selection);
+            if (result) {
+              setUpdateNotice({ modsetId: activeModset.id, count: result.updated });
+              await Promise.allSettled([mods.loadMods(), mods.loadModsetActivity()]);
+            }
+            return result;
+          }}
+        />}
+        {view.showDashboard && updateNotice && updateNotice.modsetId === activeModset?.id &&
+          <p className="muted" role="status">{updateNotice.count === 1 ? "1 mod updated." : `${updateNotice.count} mods updated.`}</p>}
         {actions.error && !view.showModsetAdmin && !view.showUserAdmin && <p className="error-box" role="alert">{actions.error}</p>}
         {!view.showModsetAdmin && !view.showUserAdmin && <ResourceStatus state={modsets.loadState} label="modsets" />}
         {routeError ? <div className="placeholder" role="alert"><h1 className="view-title">Page unavailable</h1><p>{routeError}</p>

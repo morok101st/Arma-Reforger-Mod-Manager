@@ -2164,6 +2164,22 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 }
 .workspace-actions { display: flex; flex-wrap: wrap; max-width: 100%; gap: 8px; margin-inline-start: auto; }
 .workspace-actions button { white-space: nowrap; }
+.workspace-actions .review-updates-button,
+.workspace-actions .review-updates-button:hover { border-color: var(--md-sys-color-primary); }
+
+.review-updates-form > :is(p, button) { margin: 0; }
+.review-updates-form > .secondary-button { justify-self: start; }
+.review-updates-list { max-block-size: min(42dvh, 26rem); overflow-y: auto; overscroll-behavior: contain; }
+.review-updates-list .review-updates-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  overflow-wrap: anywhere;
+}
+.review-updates-row > span { font-variant-numeric: tabular-nums; }
 .workspace-context .mobile-drawer-button { display: none; }
 .mod-browser-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mod-browser-heading h2 { font-size: 18px; letter-spacing: 0; display: flex; align-items: center; gap: 8px; }
@@ -2954,6 +2970,9 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
   .workspace-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-actions button { padding-inline: 8px; white-space: normal; }
   .workspace-actions button > svg { flex-shrink: 0; }
+  .workspace-actions .review-updates-button { grid-column: 1 / -1; }
+  .review-updates-list .review-updates-row { grid-template-columns: auto minmax(0, 1fr); }
+  .review-updates-row > span { grid-column: 2; }
   .workspace-toolbar-mod-detail .workspace-actions .primary-button {
     background: var(--md-sys-color-surface-container-low);
     border-color: var(--md-sys-color-outline-variant);
