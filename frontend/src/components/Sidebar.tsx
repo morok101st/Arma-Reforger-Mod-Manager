@@ -68,14 +68,19 @@ export function Sidebar({
   }, [filterCue]);
   const activeFilterLabel = statusOptions.find(({ value }) => value === statusFilter)?.label;
   const modRowRefs = React.useRef(new Map<string, HTMLButtonElement>());
+  const revealedModId = React.useRef<string | null>(null);
   const deleteBlockedTitle = React.useCallback((mod: Mod) => {
     const names = mod.blocking_dependents.map((dependent) => dependent.name ?? dependent.id).filter(Boolean);
     return names.length > 0 ? `Required by: ${names.join(", ")}` : "Required by another tracked mod";
   }, []);
   React.useEffect(() => {
     if (!selectedModId || showDashboard || showModsetAdmin || showUserAdmin) {
+      revealedModId.current = null;
       return;
     }
+
+    if (revealedModId.current === selectedModId) return;
+    revealedModId.current = null;
 
     const node = modRowRefs.current.get(selectedModId);
     if (!node) {
@@ -83,6 +88,7 @@ export function Sidebar({
     }
 
     node.scrollIntoView({ block: "nearest", inline: "nearest" });
+    revealedModId.current = selectedModId;
   }, [selectedModId, showDashboard, showModsetAdmin, showUserAdmin, mods]);
 
 

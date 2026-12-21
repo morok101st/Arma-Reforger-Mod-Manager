@@ -171,8 +171,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       failures,
       requests,
       errors,
-      addAttentionFixtures() {
-        for (let index = 1; index <= 6; index++) {
+      addAttentionFixtures(count = 6) {
+        for (let index = 1; index <= count; index++) {
           const id = `EXTRA${index}`;
           added.set(`1:${id}`, { ...mod(id, 1), status: "UNKNOWN", latest_version: null });
         }
@@ -448,6 +448,30 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await versions.getByText("2.1", { exact: true }).waitFor();
       await versions.getByText("Latest version", { exact: true }).waitFor();
       await versions.getByText("Not installed", { exact: true }).waitFor();
+    });
+    await test("the sidebar reveals a new selection and keeps its scroll position during metadata polling", async (f) => {
+      const p = f.page;
+      f.addAttentionFixtures(80);
+      f.stageDependency("1.0", true);
+      await f.start("?modset=1&mod=ABC");
+      const list = p.locator(".mod-list");
+      const selected = list.locator(".mod-row.active");
+      await selected.getByText("Operations ABC").waitFor();
+      const readScroll = () => list.evaluate(node => node.scrollTop);
+      await list.evaluate(node => { node.scrollTop = node.scrollHeight; });
+      const scrollPosition = await readScroll();
+      assert.ok(scrollPosition > 1000);
+      f.stageDependency("1.1", false);
+      const dependency = list.getByRole("button", { name: /Operations DEP/ });
+      await dependency.getByText(/1\.1/).waitFor();
+      assert.equal(await readScroll(), scrollPosition);
+
+      await list.getByRole("button", { name: /Operations EXTRA80\b/ }).click();
+      await selected.getByText("Operations EXTRA80", { exact: true }).waitFor();
+      assert.ok(await readScroll() > 1000);
+      await p.goBack();
+      await selected.getByText("Operations ABC").waitFor();
+      await p.waitForFunction(() => document.querySelector(".mod-list").scrollTop === 0);
     });
     await test("the version editor offers one action for the latest version or a pending selection", async (f) => {
       const p = f.page;
