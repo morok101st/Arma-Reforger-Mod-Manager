@@ -25,6 +25,16 @@ The Overview shows counts, the automatic schedule, Version health, Needs attenti
 
 Versions are normalized (including a leading v), compared as parsed versions where possible, and otherwise compared by natural numeric/text segments. Needs attention lists available updates first, then missing latest versions. It does not turn intentionally uninstalled mods into warnings.
 
+### Reviewing mod updates
+
+**Development feature.** In Overview, **Review updates** appears next to **Export Modset** when you can edit the active modset and at least one installed mod has a newer known version that can be changed there.
+
+1. Open **Review updates** to compare each installed version with its target version.
+2. Leave the updates you want selected. Clear individual checkboxes or use **Deselect all** and pick the mods you want.
+3. Select **Update 3 mods**, or the equivalent button for your selection, to save the versions together. If the versions changed while the dialog was open, review the refreshed list and confirm again.
+
+Inherited versions are managed in the parent modset. Entries with **No installed version** stay outside the selection. ARMM updates the recorded versions used by modset export. The game server downloads and installs the mods separately. [Dialog screenshot](screenshots.md#reviewing-mod-updates).
+
 ## Estimated modset size
 
 Overview shows **Estimated size**. It sums Workshop sizes for mods with an installed version, including inherited mods and dependencies, counting each mod ID once. Mods with **No installed version** are excluded.
