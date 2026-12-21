@@ -457,6 +457,40 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await checking.waitFor();
       await second.close();
     });
+    await test("refresh job polling slows only when the modset is idle", async (f) => {
+      const p = f.page;
+      await p.clock.install();
+      await f.start("?modset=1&mod=ABC");
+      const refresh = p.getByRole("button", { name: "Check updates", exact: true });
+      await p.waitForFunction(() => Array.from(document.querySelectorAll("button")).some(button =>
+        button.textContent.trim() === "Check updates" && !button.disabled));
+      const polls = () => f.requests.filter(request => request.path === "/refresh-jobs").length;
+      const pollResponse = () => p.waitForResponse(response => new URL(response.url()).pathname === "/api/refresh-jobs");
+      const idleCount = polls();
+      await p.clock.runFor(28000);
+      assert.equal(polls(), idleCount);
+
+      const focusPoll = pollResponse();
+      await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await focusPoll;
+      const started = pollResponse();
+      await refresh.click();
+      await p.getByRole("button", { name: "Checking…", exact: true }).waitFor();
+      await started;
+      await p.locator(".mod-row").filter({ hasText: "Operations DEF" }).click();
+      await p.getByRole("heading", { name: "Operations DEF", exact: true }).waitFor();
+      f.finishRefresh(1, "ABC", "succeeded", "3.0");
+      const completionPoll = pollResponse();
+      await p.clock.runFor(2500);
+      await completionPoll;
+      await p.locator(".mod-row").filter({ hasText: "Operations ABC" }).getByText("1.0 / 3.0").waitFor();
+      const completedCount = polls();
+      await p.clock.runFor(28000);
+      assert.equal(polls(), completedCount);
+      const idlePoll = pollResponse();
+      await p.clock.runFor(2500);
+      await idlePoll;
+    });
     await test("dependency metadata appears during a background check without a reload", async (f) => {
       const p = f.page;
       f.stageDependency(null, true);

@@ -1,6 +1,10 @@
 import React from "react";
 import type { ModRefreshJob } from "../types";
 
+const ACTIVE_POLL_INTERVAL = 2000;
+const IDLE_POLL_INTERVAL = 30000;
+const COMPLETION_VISIBLE_MS = 5000;
+
 export function useRefreshJobs(api: {
   listRefreshJobs: (modsetId: number) => Promise<ModRefreshJob[]>;
   refreshMod: (id: string, modsetId: number) => Promise<ModRefreshJob>;
@@ -16,31 +20,58 @@ export function useRefreshJobs(api: {
   const pollRef = React.useRef<(() => Promise<void>) | null>(null);
 
   React.useEffect(() => {
+    if (snapshot.scope !== scope) return;
+    const now = Date.now();
+    const expirations = snapshot.jobs.flatMap(job => {
+      if (job.state !== "succeeded" || !job.completed_at) return [];
+      const expiry = Date.parse(job.completed_at) + COMPLETION_VISIBLE_MS;
+      return expiry > now ? [expiry] : [];
+    });
+    if (!expirations.length) return;
+    const timer = window.setTimeout(() => {
+      setSnapshot(current => current === snapshot ? { ...current } : current);
+    }, Math.min(...expirations) - now);
+    return () => window.clearTimeout(timer);
+  }, [scope, snapshot]);
+
+  React.useEffect(() => {
     if (!scope || !modsetId) return;
     let disposed = false;
     let timer: number | undefined;
     let inFlight = false;
+    let pollAgain = false;
+    let interval = ACTIVE_POLL_INTERVAL;
     completed.current = new Set();
     const poll = async () => {
-      if (disposed || inFlight) return;
+      if (disposed) return;
+      if (inFlight) {
+        pollAgain = true;
+        return;
+      }
       inFlight = true;
       const version = mutationVersion.current;
       window.clearTimeout(timer);
       try {
         const jobs = await api.listRefreshJobs(modsetId);
         if (disposed || currentScope.current !== scope || version !== mutationVersion.current) return;
+        interval = jobs.some(job => job.state === "queued" || job.state === "running")
+          ? ACTIVE_POLL_INTERVAL : IDLE_POLL_INTERVAL;
         setSnapshot({ scope, jobs, error: null, loaded: true });
         const newlyCompleted = jobs.filter(job => ["succeeded", "failed"].includes(job.state) && !completed.current.has(job.attempt));
         newlyCompleted.forEach(job => completed.current.add(job.attempt));
         if (newlyCompleted.length) await onCompletedRef.current();
       } catch (error) {
+        interval = ACTIVE_POLL_INTERVAL;
         if (!disposed && currentScope.current === scope) setSnapshot(previous => ({
           scope, jobs: previous.scope === scope ? previous.jobs : [], loaded: previous.scope === scope && previous.loaded,
           error: error instanceof Error ? error.message : "Could not load update check status.",
         }));
       } finally {
         inFlight = false;
-        if (!disposed) timer = window.setTimeout(poll, 2000);
+        if (!disposed) {
+          timer = window.setTimeout(poll, pollAgain ? 0 : interval);
+          pollAgain = false;
+        }
       }
     };
     pollRef.current = poll;
@@ -83,7 +114,7 @@ export function useRefreshJobs(api: {
     if (current?.error) return "unavailable";
     if (!current?.loaded) return "loading";
     if (job?.state === "failed") return "failed";
-    if (job?.state === "succeeded" && job.completed_at && Date.now() - Date.parse(job.completed_at) < 5000) return "completed";
+    if (job?.state === "succeeded" && job.completed_at && Date.now() - Date.parse(job.completed_at) < COMPLETION_VISIBLE_MS) return "completed";
     return "idle";
   };
   return { refreshMod, getModRefreshState };
