@@ -7,7 +7,7 @@ import { Copy, Download, Layers3, Pencil, Plus, Trash2, TriangleAlert } from "lu
 import type { GroupSummary, Modset } from "../types";
 import type { createApiClient } from "../lib/api";
 import { ModsetEditDialog } from "./ModsetEditDialog";
-import { CustomSelect, Dialog, RowActions } from "./common";
+import { CustomSelect, Dialog, ParentAccessNotice, RowActions } from "./common";
 
 export function ModsetManagement({
   loadState,
@@ -45,6 +45,7 @@ export function ModsetManagement({
   const createNameRef = React.useRef<HTMLInputElement>(null);
   const [search, setSearch] = React.useState("");
   const [createError, setCreateError] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [newName, setNewName] = React.useState("");
   const [parentId, setParentId] = React.useState("");
   const [orderMode, setOrderMode] = React.useState<"parent" | "independent">("parent");
@@ -115,21 +116,21 @@ export function ModsetManagement({
               {Boolean(modset.child_modsets_count) && <span className="resource-info-badge">Parent of {modset.child_modsets_count} {modset.child_modsets_count === 1 ? "child modset" : "child modsets"}</span>}
             </div>
           </div></td>
-          <td><span className="mobile-cell-label">Owner</span>{modset.is_owner ? "You" : modset.owner_username ?? "Unknown"}</td>
+          <td><span className="mobile-cell-label">Owner</span>{modset.is_owner ? "You" : modset.owner_username ?? "No owner"}</td>
           <td>
             <span className="mobile-cell-label">Access</span>
             <div className="modset-badges">
             {modset.has_group_access && <span>Shared with groups</span>}
             {!modset.can_edit && <span className="resource-info-badge">Read only</span>}
-            {modset.can_edit && !modset.has_group_access && <span className="muted" role="img" aria-label="Private modset, editable" title="Private modset, editable">—</span>}
+            {modset.can_edit && !modset.has_group_access && <span className="muted">Private</span>}
             </div>
           </td>
           <td className="modset-count"><span className="mobile-cell-label">Mods</span>{modset.tracked_mods_count}</td>
           <td><RowActions label={`More actions for ${modset.name}`}>
-              <button type="button" disabled={loading || !modset.can_edit} onClick={() => openEditDialog(modset)}><Pencil size={16} /> Edit</button>
+              <button type="button" disabled={loading || !modset.can_edit} title={modset.can_edit ? undefined : "You need write access to edit this modset."} onClick={() => openEditDialog(modset)}><Pencil size={16} /> Edit</button>
                 <button type="button" disabled={loading} onClick={() => exportModset(modset.id, modset.name).catch(() => null)}><Download size={16} /> Export</button>
                 <button type="button" disabled={loading} onClick={() => duplicateModset(modset.id).catch(() => null)}><Copy size={16} /> Duplicate</button>
-                <button className="modset-delete-action" type="button" disabled={loading || !modset.can_delete || Boolean(modset.child_modsets_count) || modsets.length <= 1} title={modset.child_modsets_count ? "Detach child modsets before deleting their parent." : modsets.length <= 1 ? "The last modset cannot be deleted." : undefined} onClick={() => setDeleteModsetId(modset.id)}><Trash2 size={16} /> Delete</button>
+                <button className="modset-delete-action" type="button" disabled={loading || !modset.can_delete || Boolean(modset.child_modsets_count) || modsets.length <= 1} title={!modset.can_delete ? "Only the owner or an administrator can delete this modset." : modset.child_modsets_count ? "Detach child modsets before deleting their parent." : modsets.length <= 1 ? "The last modset cannot be deleted." : undefined} onClick={() => { setDeleteError(null); setDeleteModsetId(modset.id); }}><Trash2 size={16} /> Delete</button>
             </RowActions></td>
         </tr>)}</tbody>
       </table>}
@@ -145,8 +146,10 @@ export function ModsetManagement({
               <input ref={createNameRef} maxLength={120} disabled={loading} value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Server A" />
             </label>
             <label>Parent modset<CustomSelect value={parentId} onChange={setParentId} disabled={loading} ariaLabel="Parent modset" options={[{value:"", label:"None — independent modset"}, ...modsets.filter(set => !set.parent_modset_id).map(set => ({value:String(set.id), label:set.name}))]} /></label>
-            {parentId && <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order and insert local mods"},{value:"independent",label:"Independent order"}]} /></label>}
-            <p className="muted">Installed versions stay linked, including future parent additions. Local mods of the same ID adopt the parent version. Choose whether to follow the parent order or manage it independently. Users also need parent read access.</p>
+            {parentId && <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order"},{value:"independent",label:"Independent order"}]} /></label>}
+            {parentId
+              ? <ParentAccessNotice parentName={modsets.find(set => String(set.id) === parentId)?.name} />
+              : <p className="muted">Inherit mods and binding versions from one parent modset.</p>}
             {createError && <p className="error-box" role="alert">{createError}</p>}
             <div className="dialog-actions">
               <button className="secondary-button compact" onClick={closeCreateDialog} type="button">
@@ -167,7 +170,7 @@ export function ModsetManagement({
         <Dialog title={`Delete modset ${deleteModsetTarget.name}`} onClose={() => setDeleteModsetId(null)}>
           <div className="dialog-form">
             <ResourceStatus state={loadState} label="modsets" />
-            {deleteModsetTarget.tracked_mods_count > 0 ? (
+            {deleteModsetTarget.tracked_mods_count > 0 && (
               <div className="danger-callout">
                 <TriangleAlert className="status-icon warn" size={20} />
                 <div>
@@ -177,11 +180,9 @@ export function ModsetManagement({
                   </span>
                 </div>
               </div>
-            ) : (
-              <p className="muted">Delete this modset?</p>
             )}
             <p className="muted">Delete <strong>{deleteModsetTarget.name}</strong> permanently? This cannot be undone.</p>
-            {error && <p className="error-box" role="alert">{error}</p>}
+            {deleteError && <p className="error-box" role="alert">{deleteError}</p>}
             <div className="dialog-actions">
               <button className="secondary-button compact" data-dialog-initial-focus onClick={() => setDeleteModsetId(null)} type="button">
                 Cancel
@@ -190,9 +191,10 @@ export function ModsetManagement({
                 className="secondary-button compact danger-button"
                 disabled={loading || !loadState.loaded || Boolean(loadState.error)}
                 onClick={() => {
+                  setDeleteError(null);
                   deleteModset(deleteModsetTarget.id)
                     .then(() => setDeleteModsetId(null))
-                    .catch(() => null);
+                    .catch(error => setDeleteError(error instanceof Error ? error.message : "Could not delete modset. Try again."));
                 }}
                 type="button"
               >

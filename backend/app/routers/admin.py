@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -408,10 +410,11 @@ def api_delete_user(
 def api_list_audit_logs(
     limit: int = 100,
     offset: int = 0,
+    category: Literal["auth", "user", "modset", "mod", "integration", "failures"] | None = None,
     db: Session = Depends(get_db),
     _: User = Depends(require_admin_user),
 ) -> list[AuditLogRead]:
-    return list_audit_logs(db, limit=limit, offset=offset)
+    return list_audit_logs(db, limit=limit, offset=offset, category=category)
 
 
 def _ensure_admin_change_is_safe(db: Session, user_id: int, payload: UserUpdate) -> None:

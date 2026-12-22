@@ -18,7 +18,7 @@ export function useMods({
     listMods: (modsetId?: number | null) => Promise<Mod[]>;
     listModsetActivity: (modsetId: number, limit?: number, offset?: number) => Promise<ModsetActivity[]>;
     getSchedulerStatus: () => Promise<SchedulerStatus>;
-    createMod: (id: string, currentVersion: string | null, modsetId?: number | null) => Promise<Mod>;
+    createMod: (id: string, modsetId?: number | null) => Promise<Mod>;
     refreshMod: (id: string, modsetId: number) => Promise<ModRefreshJob>;
     listRefreshJobs: (modsetId: number) => Promise<ModRefreshJob[]>;
     deleteMod: (id: string, modsetId?: number | null, options?: { deactivateOrphanDependencies?: boolean }) => Promise<void>;
@@ -135,10 +135,10 @@ export function useMods({
   }, []);
 
   const addMod = React.useCallback(
-    async (id: string, currentVersion: string | null, targetModsetId?: number) => {
+    async (id: string, targetModsetId?: number) => {
       const modsetId = targetModsetId ?? activeModsetId;
       if (!modsetId) throw new Error("No active modset selected.");
-      const created = await api.createMod(id, currentVersion, modsetId);
+      const created = await api.createMod(id, modsetId);
       if (modsetId === activeModsetId) {
         await Promise.allSettled([loadMods(), loadModsetActivity(modsetActivityPage)]);
         setSelectedId(created.id);

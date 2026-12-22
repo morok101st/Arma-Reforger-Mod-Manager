@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
@@ -28,6 +29,17 @@ from app.schemas_auth import AuthConfigRead, AuthUserRead, LoginRequest, Passwor
 from app.user_service import auth_user_to_read
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
+
+
+def _app_url() -> str:
+    public_url = get_settings().armm_public_url
+    return public_url.rstrip("/") + "/" if public_url else "/"
+
+
+def _sign_in_failed(code: str = "oidc") -> RedirectResponse:
+    """OIDC runs as a page navigation, so failures return to the sign-in page instead of raw JSON."""
+    return RedirectResponse(url=f"{_app_url()}?login_error={code}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/config", response_model=AuthConfigRead)
@@ -87,7 +99,11 @@ async def api_oidc_login(request: Request, db: Session = Depends(get_db)) -> Red
     if not oidc_is_configured():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="OIDC login is not enabled")
     response = RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
-    response.headers["location"] = await build_authorization_redirect(response)
+    try:
+        response.headers["location"] = await build_authorization_redirect(response)
+    except Exception:
+        logger.exception("Could not start the OIDC login")
+        return _sign_in_failed()
     audit_event(
         db,
         action="oidc_login_started",
@@ -102,8 +118,7 @@ async def api_oidc_login(request: Request, db: Session = Depends(get_db)) -> Red
 @router.get("/oidc/callback")
 async def api_oidc_callback(request: Request, db: Session = Depends(get_db)) -> RedirectResponse:
     settings = get_settings()
-    redirect_target = settings.armm_public_url.rstrip("/") + "/" if settings.armm_public_url else "/"
-    response = RedirectResponse(url=redirect_target, status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url=_app_url(), status_code=status.HTTP_303_SEE_OTHER)
     try:
         user, created = await handle_oidc_callback(request, response, db)
     except HTTPException as exc:
@@ -116,7 +131,19 @@ async def api_oidc_callback(request: Request, db: Session = Depends(get_db)) -> 
             request=request,
             detail={"reason": exc.detail, "provider": settings.oidc_issuer_url},
         )
-        raise
+        return _sign_in_failed("disabled" if exc.detail == "User is disabled" else "oidc")
+    except Exception:
+        db.rollback()
+        logger.exception("OIDC login failed")
+        audit_event(
+            db,
+            action="oidc_login_failed",
+            entity_type="auth",
+            entity_id="oidc",
+            request=request,
+            detail={"reason": "provider_error", "provider": settings.oidc_issuer_url},
+        )
+        return _sign_in_failed()
     set_session_cookie(response, user)
     if created:
         audit_event(

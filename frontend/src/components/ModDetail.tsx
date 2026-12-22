@@ -186,6 +186,7 @@ export function ModDetail({
             }}
             disabled={loading || refreshUnavailable || refreshing || !canEdit}
             aria-busy={refreshing}
+            title={canEdit ? undefined : "You need write access to check for updates."}
           >
             <RefreshCw className={refreshing ? "refresh-spin" : undefined} size={18} />
             {refreshing ? "Checking…" : "Check updates"}
@@ -221,9 +222,9 @@ export function ModDetail({
       </header>
 
       {showDeleteDialog && (
-        <Dialog title="Delete mod" onClose={() => setShowDeleteDialog(false)}>
+        <Dialog title="Remove mod" onClose={() => setShowDeleteDialog(false)}>
           <div className="dialog-form">
-            {Boolean(selected.child_modsets_count) && <p className="error-box">Removing this parent mod also removes it from {selected.child_modsets_count} child modset(s). Their export order for other mods stays unchanged.</p>}
+            {Boolean(selected.child_modsets_count) && <p className="error-box">Removing this parent mod also removes it from {selected.child_modsets_count} {selected.child_modsets_count === 1 ? "child modset" : "child modsets"}. Their export order for other mods stays unchanged.</p>}
             {selected.delete_blocked ? (
               <>
                 <div className="danger-callout">
@@ -231,7 +232,7 @@ export function ModDetail({
                   <div>
                     <strong>This mod is still required by other tracked mods.</strong>
                     <span>
-                      <strong>{selected.name ?? selected.id}</strong> cannot be deleted while it is still required.
+                      <strong>{selected.name ?? selected.id}</strong> cannot be removed while it is still required.
                     </span>
                     {selected.blocking_dependents.length > 0 && (
                       <span>Required by: {selected.blocking_dependents.map((mod) => mod.name ?? mod.id).join(", ")}</span>
@@ -247,7 +248,7 @@ export function ModDetail({
             ) : (
               <>
                 <p className="muted">
-                  Delete <strong>{selected.name ?? selected.id}</strong> from this modset?
+                  Remove <strong>{selected.name ?? selected.id}</strong> from this modset?
                 </p>
                 {orphanedDependencyCandidates.length > 0 && (
                   <div className="danger-callout">
@@ -255,7 +256,7 @@ export function ModDetail({
                     <div>
                       <strong>Dependency follow-up detected.</strong>
                       <span>
-                        These dependency mods are no longer required by any other installed tracked mod after deleting{" "}
+                        These dependency mods are no longer required by any other installed tracked mod after removing{" "}
                         <strong>{selected.name ?? selected.id}</strong>.
                       </span>
                       <span>{orphanedDependencyCandidates.map((mod) => mod.name ?? mod.id).join(", ")}</span>
@@ -302,7 +303,7 @@ export function ModDetail({
                       }}
                       type="button"
                     >
-                      Delete
+                      Remove
                     </button>
                   )}
                 </div>
@@ -384,7 +385,7 @@ export function ModDetail({
       )}
 
       <section className="mod-version-section" aria-label="Versions">
-        {Boolean(selected.child_modsets_count) && <p className="muted">This is a parent modset. Installed version changes also apply to {selected.child_modsets_count} child modset(s).</p>}
+        {Boolean(selected.child_modsets_count) && <p className="muted">This is a parent modset. Installed version changes also apply to {selected.child_modsets_count} {selected.child_modsets_count === 1 ? "child modset" : "child modsets"}.</p>}
         {selected.status !== "NOT_INSTALLED" && <div className={`mod-version-status ${selected.status.toLowerCase()}`}><StatusIcon status={selected.status} /><strong>{statusLabel(selected.status)}</strong></div>}
         <div className="mod-version-comparison">
           <div><span>Installed version</span><strong className={selected.current_version ? undefined : "version-unavailable"}>{selected.current_version ?? "Not installed"}</strong></div>

@@ -247,6 +247,11 @@ def export_modset(db: Session, user: User, modset_id: int) -> list[ModSetExportE
         raise ModSetNotFoundError("Modset not found")
 
     require_modset_permission(db, user, modset_id)
+    return export_entries(db, modset_id)
+
+
+def export_entries(db: Session, modset_id: int) -> list[ModSetExportEntry]:
+    """Installed mods in export order. The caller is responsible for authorization."""
     rows = [row for row in effective_order(db, modset_id, list_tracked_user_mods(db, modset_id)) if (row.current_version or "").strip()]
     return [ModSetExportEntry(modId=row.mod_id, name=row.mod.name or row.mod_id, version=row.current_version) for row in rows]
 
@@ -349,10 +354,6 @@ def change_base(db: Session, user: User, modset: ModSet, base_id: int | None, co
         for row in conflicts:
             set_inherited_order(db, modset.id, row.mod_id, row.load_order)
             db.delete(row)
-    from app.models import ModsetSyncAccess
-    access = db.get(ModsetSyncAccess, modset.id)
-    if access is not None:
-        access.is_active = False
     modset.base_modset_id = base_id
     db.flush()
     if base_id:

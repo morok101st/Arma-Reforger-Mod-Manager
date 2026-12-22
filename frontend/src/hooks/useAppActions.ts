@@ -24,6 +24,7 @@ export function useAppActions({
     logout: () => Promise<void>;
     setAuthChecked: (value: boolean) => void;
     setAuthUser: (value: any) => void;
+    passwordChanged: () => void;
     setLoginError: (value: string | null) => void;
   };
   admin: {
@@ -40,7 +41,7 @@ export function useAppActions({
   mods: {
     loadMods: () => Promise<unknown>;
     loadModsetActivity: (page?: number) => Promise<unknown>;
-    addMod: (modId: string, currentVersion: string | null, modsetId?: number) => Promise<{ id: string }>;
+    addMod: (modId: string, modsetId?: number) => Promise<{ id: string }>;
     refreshMod: (id: string) => Promise<unknown>;
     removeMod: (id: string, options?: { deactivateOrphanDependencies?: boolean }) => Promise<unknown>;
     updateInstalledVersion: (nextVersion?: string, options?: { deactivateOrphanDependencies?: boolean }) => Promise<unknown>;
@@ -54,6 +55,7 @@ export function useAppActions({
     duplicateModset: (modsetId: number) => Promise<unknown>;
     deleteModset: (modsetId: number) => Promise<unknown>;
     exportModset: (modsetId: number) => Promise<ModsetExport>;
+    listModsetMods: (modsetId: number) => Promise<{ current_version?: string | null }[]>;
   };
   getNavigationVersion: () => number;
   closeAddModDialog: () => void;
@@ -69,7 +71,7 @@ export function useAppActions({
           async () => {
             await auth.login(username.trim(), password);
           },
-          { clearError: false, rethrow: true },
+          { rethrow: true, reportError: false },
         )
         .catch((err) => {
           auth.setLoginError(err instanceof Error ? err.message : "Unknown error.");
@@ -89,9 +91,9 @@ export function useAppActions({
       await action.run(
         async () => {
           await auth.api.changeOwnPassword(currentPassword, newOwnPassword);
-          auth.setAuthUser(null);
+          auth.passwordChanged();
         },
-        { rethrow: true },
+        { rethrow: true, reportError: false },
       );
     },
     [action, admin, auth],
@@ -112,28 +114,28 @@ export function useAppActions({
 
   const createUser = React.useCallback(
     async (username: string, password: string, role: UserAccount["role"]) => {
-      await action.run(() => admin.createUser(username, password, role), { rethrow: true });
+      await action.run(() => admin.createUser(username, password, role), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const createDiscordWebhook = React.useCallback(
     async (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => {
-      await action.run(() => admin.createDiscordWebhook(payload), { rethrow: true });
+      await action.run(() => admin.createDiscordWebhook(payload), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const updateUserAccount = React.useCallback(
     async (userId: number, payload: UserAccountUpdate) => {
-      await action.run(() => admin.updateUserAccount(userId, payload), { rethrow: true });
+      await action.run(() => admin.updateUserAccount(userId, payload), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const updateDiscordWebhook = React.useCallback(
     async (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => {
-      await action.run(() => admin.updateDiscordWebhook(webhookId, payload), { rethrow: true });
+      await action.run(() => admin.updateDiscordWebhook(webhookId, payload), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
@@ -147,31 +149,31 @@ export function useAppActions({
 
   const deleteUser = React.useCallback(
     async (userId: number) => {
-      await action.run(() => admin.deleteUser(userId), { rethrow: true });
+      await action.run(() => admin.deleteUser(userId), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const deleteDiscordWebhook = React.useCallback(
     async (webhookId: number) => {
-      await action.run(() => admin.deleteDiscordWebhook(webhookId), { rethrow: true });
+      await action.run(() => admin.deleteDiscordWebhook(webhookId), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const testDiscordWebhook = React.useCallback(
     async (webhookId: number) => {
-      await action.run(() => admin.testDiscordWebhook(webhookId), { rethrow: true });
+      await action.run(() => admin.testDiscordWebhook(webhookId), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const addMod = React.useCallback(
-    async (modId: string, currentVersion: string | null, modsetId: number) => {
+    async (modId: string, modsetId: number) => {
       const version = getNavigationVersion();
       await action.run(
         async () => {
-          const created = await mods.addMod(modId.trim(), currentVersion, modsetId);
+          const created = await mods.addMod(modId.trim(), modsetId);
           if (getNavigationVersion() === version) {
             openModView(created.id, modsetId);
             closeAddModDialog();
@@ -200,7 +202,7 @@ export function useAppActions({
   }, [action, mods]);
 
   const updateExportOrder = React.useCallback(async (modIds: string[]) => {
-    await action.run(() => mods.updateExportOrder(modIds), { rethrow: true });
+    await action.run(() => mods.updateExportOrder(modIds), { rethrow: true, reportError: false });
   }, [action, mods]);
 
   const activateModset = React.useCallback(async (modsetId: number) => {
@@ -226,8 +228,13 @@ export function useAppActions({
     await action.run(() => modsets.duplicateModset(modsetId), { rethrow: true });
   }, [action, modsets]);
 
+  // The export only holds installed versions, so say what it left out.
+  const [exportNotice, setExportNotice] = React.useState<string | null>(null);
+  const clearExportNotice = React.useCallback(() => setExportNotice(null), []);
+
   const exportModset = React.useCallback(
     async (modsetId: number, modsetName: string) => {
+      setExportNotice(null);
       await action.run(
         async () => {
           const payload = await modsets.exportModset(modsetId);
@@ -245,6 +252,9 @@ export function useAppActions({
           anchor.click();
           anchor.remove();
           URL.revokeObjectURL(url);
+          const tracked = await modsets.listModsetMods(modsetId).catch(() => []);
+          const omitted = tracked.filter(mod => !mod.current_version?.trim()).length;
+          if (omitted) setExportNotice(`${modsetName} exported with ${payload.length} ${payload.length === 1 ? "mod" : "mods"}. ${omitted} without an installed version ${omitted === 1 ? "was" : "were"} left out.`);
         },
         { rethrow: true },
       );
@@ -279,5 +289,7 @@ export function useAppActions({
     duplicateModset,
     deleteModset,
     exportModset,
+    exportNotice,
+    clearExportNotice,
   };
 }

@@ -167,6 +167,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
             (m) => added.get(`${set}:${m.id}`) === m,
           ),
         ].filter((m) => !removed.has(`${set}:${m.id}`));
+      else if (path === "/admin/sync-access") data = [];
       else if (path === "/scheduler/status")
         data = {
           scheduler_timezone: "Europe/Berlin",
@@ -307,7 +308,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await page.setViewportSize({ width: 1440, height: 900 });
       await start("?modset=1");
       const selector = page.getByRole("combobox", { name: "Active modset" });
-      const exportButton = page.getByRole("button", { name: "Export Modset" });
+      const exportButton = page.getByRole("button", { name: "Export modset" });
       const addButton = page.getByRole("button", { name: "Add mod" });
       const reviewButton = page.getByRole("button", { name: "Review updates" });
       await reviewButton.waitFor();
@@ -400,7 +401,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert.equal(await health.getByRole("button").count(), 4);
       const attention = p.locator(".priority-card");
       assert.equal(await attention.locator(".compact-list button").count(), 6);
-      await attention.getByRole("button", { name: "Show all 8 mods", exact: true }).click();
+      await attention.getByRole("button", { name: "Show all", exact: true }).click();
       assert.equal(await attention.locator(".compact-list button").count(), 8);
       await attention.getByRole("button", { name: "Show fewer", exact: true }).click();
       assert.equal(await attention.locator(".compact-list button").count(), 6);
@@ -422,7 +423,9 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.getByRole("button", { name: "Back to overview", exact: true }).click();
       await health.waitFor();
       assert((await p.locator(".dashboard-stats").boundingBox()).y < (await health.boundingBox()).y);
-      assert.equal(await attention.getByRole("button", { name: "Show all 8 mods", exact: true }).count(), 0);
+      await attention.getByRole("button", { name: "Show all", exact: true }).click();
+      assert.equal(await attention.locator(".compact-list button").count(), 8);
+      assert.equal(await attention.locator(".section-count").innerText(), "8");
     });
     await test("refresh survives reload and second tab, completes and retries after interruption", async (f) => {
       const p = f.page;
@@ -699,6 +702,252 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await role.waitFor();
       assert(await role.evaluate(node => node === document.activeElement));
     });
+    await test("user dialogs keep errors local and delete separately", async ({ page, start, f }) => {
+      await start("?view=admin&section=users");
+      const openRow = async (action) => {
+        await page.locator(".users-table summary").first().click();
+        await page.locator(".users-table").getByRole("button", { name: action, exact: true }).click();
+      };
+      const dialog = page.getByRole("dialog");
+      await page.getByRole("button", { name: "Create user", exact: true }).click();
+      await dialog.getByLabel("Username", { exact: true }).fill("bad name");
+      await dialog.getByLabel("Initial password", { exact: true }).fill("not-a-real-password");
+      assert(await dialog.getByRole("button", { name: "Create", exact: true }).isDisabled());
+      await page.keyboard.press("Escape");
+      await openRow("Edit");
+      assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
+      assert.equal(await dialog.getByRole("button", { name: "Delete", exact: true }).count(), 0);
+      await page.route("**/api/users/*", (route) => route.fulfill({ status: 400, json: { detail: "Rejected for test." } }));
+      await dialog.getByLabel("Reset password", { exact: true }).fill("not-a-real-password");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await dialog.getByText("Rejected for test.").waitFor();
+      await page.keyboard.press("Escape");
+      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      await openRow("Edit");
+      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      await page.keyboard.press("Escape");
+      await page.route("**/api/users", (route) => route.fulfill({ json: [{ id: 2, username: "viewer", role: "user", is_active: true, auth_provider: "local", last_login_at: null }] }));
+      await start("?view=admin&section=users");
+      await openRow("Delete");
+      await page.getByRole("dialog", { name: "Delete user viewer" }).waitFor();
+      assert.equal(await dialog.getByRole("button", { name: "Save", exact: true }).count(), 0);
+      assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate(node => node === document.activeElement));
+    });
+    await test("group dialogs keep errors local and delete separately", async ({ page, start }) => {
+      await start("?view=admin&section=groups");
+      const openRow = async (action) => {
+        await page.locator(".groups-table summary").first().click();
+        await page.locator(".groups-table").getByRole("button", { name: action, exact: true }).click();
+      };
+      const dialog = page.getByRole("dialog");
+      await openRow("Edit");
+      assert.equal(await dialog.getByRole("tab", { name: /^Members/ }).getAttribute("aria-selected"), "true");
+      assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
+      assert.equal(await dialog.getByRole("button", { name: "Delete", exact: true }).count(), 0);
+      await dialog.getByRole("tab", { name: "General" }).click();
+      await page.route("**/api/admin/groups/*", (route) => route.fulfill({ status: 409, json: { detail: "Rejected for test." } }));
+      await dialog.getByLabel("Name", { exact: true }).fill("Renamed");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await dialog.getByText("Rejected for test.").waitFor();
+      await page.keyboard.press("Escape");
+      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      await openRow("Delete");
+      assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate(node => node === document.activeElement));
+      assert.equal(await dialog.getByRole("button", { name: "Save", exact: true }).count(), 0);
+      await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+      await dialog.getByText("Rejected for test.").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByLabel("Search groups", { exact: true }).fill("no such group");
+      await page.getByText("No groups match this search.").waitFor();
+    });
+    await test("long member lists keep members first and a stable height", async ({ page, start }) => {
+      const many = Array.from({ length: 60 }, (_, index) => ({ id: index + 100, username: `user-${String(index).padStart(2, "0")}`, role: "user", is_active: true, auth_provider: "local", last_login_at: null }));
+      await page.route("**/api/users", (route) => route.fulfill({ json: many }));
+      await start("?view=admin&section=groups");
+      // The section reloads on mount and briefly disables its buttons; a click in that gap is lost.
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("button", { name: "Create group", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("tab", { name: /^Members/ }).click();
+      const list = dialog.locator(".group-member-list");
+      const height = () => list.evaluate((node) => node.getBoundingClientRect().height);
+      await list.locator("label").nth(59).waitFor({ state: "attached" });
+      const before = await height();
+      assert(await list.evaluate((node) => node.scrollHeight > node.clientHeight));
+      await list.getByRole("checkbox", { name: "user-42" }).check();
+      assert.equal(await list.locator("label").first().textContent(), "user-00");
+      await dialog.getByLabel("Show selected only").check();
+      assert.equal(await list.locator("label").count(), 1);
+      await list.getByRole("checkbox", { name: "user-42" }).uncheck();
+      assert.equal(await list.locator("label").count(), 1);
+      await dialog.getByLabel("Find members").fill("nobody");
+      await dialog.getByText("No matches.").waitFor();
+      assert.equal(await height(), before);
+    });
+    await test("webhook dialogs warn, validate and keep errors local", async ({ page, start }) => {
+      await start("?view=admin&section=discord");
+      const openRow = async (action) => {
+        await page.locator(".discord-table summary").first().click();
+        await page.locator(".discord-table").getByRole("button", { name: action, exact: true }).click();
+      };
+      const dialog = page.getByRole("dialog");
+      const longError = "Rejected for test: https://example.invalid/" + "x".repeat(160);
+      await page.route("**/api/discord-webhooks/1**", (route) => route.fulfill({ status: 502, json: { detail: longError } }));
+      await openRow("Test");
+      await page.getByText("Workshop alerts: Rejected for test", { exact: false }).waitFor();
+      assert.equal(await page.getByText("Test sent").count(), 0);
+      await openRow("Edit");
+      assert.equal(await dialog.getByText("Rejected for test", { exact: false }).count(), 0);
+      assert.equal(await dialog.getByRole("tab", { name: /^Modsets/ }).getAttribute("aria-selected"), "true");
+      assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
+      await dialog.getByRole("button", { name: "None", exact: true }).click();
+      await dialog.getByRole("tab", { name: "General", exact: true }).click();
+      await dialog.getByLabel("Webhook URL", { exact: true }).fill("http://example.com");
+      assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
+      await dialog.getByLabel("Webhook URL", { exact: true }).fill("");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await dialog.getByText("Rejected for test", { exact: false }).waitFor();
+      assert(await dialog.locator(".dialog-panel").evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+      await page.keyboard.press("Escape");
+      await openRow("Delete");
+      assert.equal(await dialog.getByText("Rejected for test", { exact: false }).count(), 0);
+      await page.keyboard.press("Escape");
+    });
+    await test("user dialogs warn about sync keys that outlive the user", async ({ page, start }) => {
+      await page.route("**/api/users", (route) => route.fulfill({ json: [{ id: 7, username: "second.admin", role: "admin", is_active: true, auth_provider: "local", has_local_password: true, last_login_at: null }] }));
+      await page.route("**/api/admin/sync-access", (route) => route.fulfill({ json: [{ modset_id: 1, modset_name: "Alpha", created_by_user_id: 7, can_enable: true, configuration: { name: "Community" } }] }));
+      await start("?view=admin&section=users");
+      await page.waitForLoadState("networkidle");
+      const openRow = async (action) => {
+        await page.locator(".users-table summary").first().click();
+        await page.locator(".users-table").getByRole("button", { name: action, exact: true }).click();
+      };
+      const dialog = page.getByRole("dialog");
+      await openRow("Delete");
+      await dialog.getByText("second.admin issued the keys for: Community.", { exact: false }).waitFor();
+      await page.keyboard.press("Escape");
+      await openRow("Edit");
+      assert.equal(await dialog.getByText("Sync keys keep working").count(), 0);
+      await dialog.getByRole("combobox", { name: /^Status for / }).click();
+      await page.getByRole("option", { name: "Disabled", exact: true }).click();
+      await dialog.getByText("Sync keys keep working").waitFor();
+    });
+    await test("audit filters search every entry and show names", async ({ page, start }) => {
+      const asked = [];
+      await page.route("**/api/audit?**", (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        asked.push([query.get("category"), query.get("offset")]);
+        const entry = (id) => ({ id, actor_username: "admin", action: "group_updated", entity_type: "user", entity_id: "9", detail: { name: "Mappers", user_ids: [] }, ip_address: null, user_agent: null, created_at: "2026-09-01T10:00:00Z" });
+        route.fulfill({ json: query.get("category") === "modset" ? [] : Array.from({ length: 26 }, (_, index) => entry(index + 1)) });
+      });
+      await start("?view=admin&section=audit");
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await page.getByText("Page 2", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Users", exact: true }).last().click();
+      await page.getByText("Page 1", { exact: true }).waitFor();
+      assert.deepEqual(asked.at(-1), ["user", "0"]);
+      await page.getByText("admin · group Mappers", { exact: true }).first().waitFor();
+      await page.getByRole("button", { name: "Modsets", exact: true }).last().click();
+      await page.getByText("No audit entries match this filter.").waitFor();
+    });
+    await test("overview shows a hint instead of empty cards", async ({ page, start }) => {
+      await page.route("**/api/mods?**", (route) => route.request().method() === "GET" ? route.fulfill({ json: [] }) : route.fallback());
+      await start("?modset=1");
+      const empty = page.locator(".overview-empty");
+      await empty.waitFor();
+      assert.equal(await page.locator(".dashboard-grid").count(), 0);
+      await page.getByRole("heading", { name: "Modset changes" }).waitFor();
+      await empty.getByRole("button", { name: "Add mod" }).click();
+      await page.getByRole("dialog").getByText("Add mod").first().waitFor();
+    });
+    await test("export order search keeps positions and errors stay in the section", async ({ page, start }) => {
+      const many = Array.from({ length: 30 }, (_, index) => ({ id: `M${index}`, name: `Searchable ${String(index).padStart(2, "0")}`, current_version: "1.0", latest_version: "1.0", status: "UP_TO_DATE", dependencies: [], dependents: [], versions: [], blocking_dependents: [], core_dependents: [], source_url: null, load_order: 500 + index * 10 }));
+      await page.route("**/api/mods?**", (route) => route.request().method() === "GET" ? route.fulfill({ json: many }) : route.fallback());
+      await page.route("**/export-order**", (route) => route.fulfill({ status: 409, json: { detail: "Rejected for test" } }));
+      await start("?modset=1");
+      const card = page.locator(".export-order-card");
+      await card.getByRole("button", { name: "Expand" }).click();
+      const table = card.locator(".export-order-table");
+      assert(await table.evaluate((node) => getComputedStyle(node).overflowY === "auto" && node.clientHeight < innerHeight));
+      // A drag past the lower or upper edge scrolls the list.
+      const dragTo = (where) => card.evaluate((node, edge) => {
+        const list = node.querySelector(".export-order-table"), data = new DataTransfer();
+        list.querySelector(".export-order-grip").dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: data }));
+        const rect = list.getBoundingClientRect();
+        window.dragTimer = setInterval(() => document.dispatchEvent(new DragEvent("dragover", { bubbles: true, clientY: edge === "below" ? rect.bottom + 30 : rect.top - 30 })), 20);
+      }, where);
+      const stopDrag = () => card.evaluate((node) => { clearInterval(window.dragTimer); node.querySelector(".export-order-grip").dispatchEvent(new DragEvent("dragend", { bubbles: true })); });
+      await table.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await dragTo("below");
+      await page.waitForFunction(() => document.querySelector(".export-order-table").scrollTop > 200);
+      await stopDrag();
+      await dragTo("above");
+      await page.waitForFunction(() => document.querySelector(".export-order-table").scrollTop === 0);
+      await stopDrag();
+      await card.getByLabel("Find a mod").fill("Searchable 07");
+      assert.equal(await card.locator(".export-order-row:not(.export-order-header)").count(), 1);
+      await card.getByRole("cell", { name: "Export position 8 for Searchable 07" }).waitFor();
+      assert.equal(await card.locator('.export-order-grip[draggable="true"]').count(), 0);
+      await card.getByRole("button", { name: "Move Searchable 07 up" }).click();
+      await card.getByText("Rejected for test").waitFor();
+      assert.equal(await page.getByText("Rejected for test").count(), 1);
+    });
+    await test("export and review say what they leave out", async ({ page, start }) => {
+      const base = { latest_version: "2.0", dependencies: [], dependents: [], versions: [], blocking_dependents: [], core_dependents: [], source_url: null, load_order: 500 };
+      const rows = [
+        { ...base, id: "OWN", name: "Own mod", current_version: "1.0", status: "UPDATE_AVAILABLE" },
+        { ...base, id: "INH", name: "Inherited mod", current_version: "1.0", status: "UPDATE_AVAILABLE", parent_modset_id: 2, parent_modset_name: "Reserve" },
+        { ...base, id: "NONE", name: "Uninstalled mod", current_version: null, status: "NOT_INSTALLED" },
+      ];
+      await page.route("**/api/mods?**", (route) => route.request().method() === "GET" ? route.fulfill({ json: rows }) : route.fallback());
+      await page.route("**/api/modsets/1/export", (route) => route.fulfill({ json: [{ modId: "OWN", name: "Own mod", version: "1.0" }, { modId: "INH", name: "Inherited mod", version: "1.0" }] }));
+      await start("?modset=1");
+      await page.getByRole("button", { name: "Review updates" }).click();
+      const dialog = page.getByRole("dialog", { name: "Review updates" });
+      await dialog.getByText("1 inherited update is managed in the parent modset.").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Export modset" }).click();
+      await page.getByRole("status").filter({ hasText: "Operations exported with 2 mods. 1 without an installed version was left out." }).waitFor();
+    });
+    await test("add mod reads the ID from a Workshop address and the mod search clears", async ({ page, start }) => {
+      await start("?modset=1");
+      await page.getByRole("button", { name: "Add mod" }).click();
+      const input = page.getByRole("dialog", { name: "Add mod" }).getByLabel("Workshop ID");
+      await input.fill("https://reforger.armaplatform.com/workshop/672B195EAD3036D4-SomeMod");
+      assert.equal(await input.inputValue(), "672B195EAD3036D4");
+      await page.keyboard.press("Escape");
+      const search = page.getByLabel("Search mods");
+      await search.fill("zzz");
+      await search.press("Escape");
+      assert.equal(await search.inputValue(), "");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Open mod list" }).click();
+      await search.fill("zzz");
+      await search.press("Escape");
+      assert.equal(await search.inputValue(), "");
+      assert.equal(await search.isVisible(), true);
+      await search.press("Escape");
+      await search.waitFor({ state: "hidden" });
+    });
+    await test("password change and sign-in say what happened", async ({ page, start }) => {
+      await page.route("**/api/auth/password", (route) => route.fulfill({ json: {} }));
+      await start("?view=account");
+      assert.equal(await page.getByLabel("Current password").count(), 0);
+      await page.getByRole("button", { name: "Change password" }).click();
+      const dialog = page.getByRole("dialog", { name: "Change password" });
+      const submit = dialog.getByRole("button", { name: "Change password" });
+      assert.equal(await page.getByLabel("Current password").evaluate((node) => node === document.activeElement), true);
+      await page.getByLabel("Current password").fill("old-password-123");
+      await page.getByLabel("New password", { exact: true }).fill("new-password-123");
+      await page.getByLabel("Repeat new password").fill("new-password-124");
+      await submit.click();
+      await page.getByText("The new passwords do not match.").waitFor();
+      assert.equal(await page.getByRole("alert").count(), 1);
+      await page.getByLabel("Repeat new password").fill("new-password-123");
+      await submit.click();
+      await page.getByRole("status").filter({ hasText: "Password changed. Sign in with your new password." }).waitFor();
+      assert.equal(await page.getByLabel("Username").evaluate((node) => node === document.activeElement), true);
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],
@@ -930,7 +1179,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.getByRole("button", { name: "Remove mod", exact: true }).click();
       await p
         .getByRole("dialog")
-        .getByRole("button", { name: "Delete", exact: true })
+        .getByRole("button", { name: "Remove", exact: true })
         .click();
       await p.getByRole("heading", { name: "Overview", exact: true }).waitFor();
       assert.equal(new URL(p.url()).searchParams.has("mod"), false);
@@ -976,7 +1225,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.getByRole("button", { name: "Remove mod", exact: true }).click();
       await p
         .getByRole("dialog")
-        .getByRole("button", { name: "Delete", exact: true })
+        .getByRole("button", { name: "Remove", exact: true })
         .click();
       await p.waitForTimeout(100);
       await p.goBack();

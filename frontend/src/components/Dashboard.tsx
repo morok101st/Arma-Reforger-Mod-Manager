@@ -1,9 +1,9 @@
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
-import { Activity, ArrowRight, ChevronDown } from "lucide-react";
+import { Activity, ArrowRight, ChevronDown, Plus } from "lucide-react";
 
-import { formatDate, formatScheduleTime, getDashboardStats, modsetActivitySummary, modsetActivityTitle, UNKNOWN_VALUE } from "../lib/utils";
+import { formatDate, formatScheduleTime, getDashboardStats, modsetActivitySummary, UNKNOWN_VALUE } from "../lib/utils";
 import type { Mod, ModsetActivity, ModStatusFilter, SchedulerStatus } from "../types";
 import { Info, StatusIcon } from "./common";
 import { ExportOrderSection } from "./ExportOrderSection";
@@ -21,7 +21,7 @@ export function Dashboard({
   openMod,
   activeModsetName,
   loading,
-  error,
+  onAddMod,
   modsetActivityPage,
   canPageBackModsetActivity,
   canPageForwardModsetActivity,
@@ -40,7 +40,7 @@ export function Dashboard({
   openMod: (id: string) => void;
   activeModsetName: string;
   loading: boolean;
-  error: string | null;
+  onAddMod: () => void;
   modsetActivityPage: number;
   canPageBackModsetActivity: boolean;
   canPageForwardModsetActivity: boolean;
@@ -55,7 +55,7 @@ export function Dashboard({
   const [showAllAttention, setShowAllAttention] = React.useState(false);
   const attentionListId = React.useId();
   const attentionPreviewSize = 6;
-  const attentionMods = compactLayout && showAllAttention ? stats.attentionMods : stats.attentionMods.slice(0, attentionPreviewSize);
+  const attentionMods = showAllAttention ? stats.attentionMods : stats.attentionMods.slice(0, attentionPreviewSize);
   const activityContentId = React.useId();
   const sizeHintId = React.useId();
   const [showSizeHint, setShowSizeHint] = React.useState(false);
@@ -103,6 +103,11 @@ export function Dashboard({
         </div>
       </header>
 
+      {mods.length === 0 ? <div className="modsets-empty overview-empty">
+        <h2 className="section-title">No mods yet</h2>
+        <p className="muted">{canEdit ? "Add a mod to start the first version check." : "This modset is empty."}</p>
+        {canEdit && <button className="primary-button compact" type="button" disabled={loading} onClick={onAddMod}><Plus size={16} />Add mod</button>}
+      </div> : <>
       {!compactLayout && metrics}
 
       <div className="dashboard-grid">
@@ -124,13 +129,13 @@ export function Dashboard({
 
         <section className="dashboard-card priority-card">
           <div className="section-title-row attention-heading">
-            <h2 className="section-title">Needs attention{compactLayout && <span className="section-count">{stats.attentionMods.length}</span>}</h2>
-            {compactLayout && stats.attentionMods.length > attentionPreviewSize && (
+            <h2 className="section-title">Needs attention <span className="section-count">{stats.attentionMods.length}</span></h2>
+            {stats.attentionMods.length > attentionPreviewSize && (
               <button type="button" className="secondary-button compact attention-toggle"
                 aria-controls={attentionListId} aria-expanded={showAllAttention}
                 onClick={() => setShowAllAttention(expanded => !expanded)}>
                 <ChevronDown className="disclosure-chevron" size={16} aria-hidden="true" />
-                {showAllAttention ? "Show fewer" : `Show all ${stats.attentionMods.length} mods`}
+                {showAllAttention ? "Show fewer" : "Show all"}
               </button>
             )}
           </div>
@@ -152,7 +157,7 @@ export function Dashboard({
           )}
         </section>
 
-        <section className="dashboard-card">
+        <section className="dashboard-card recent-card">
           <h2 className="section-title">Recently checked</h2>
           {stats.recentlyChecked.length > 0 ? (
             <div className="compact-list">
@@ -179,13 +184,13 @@ export function Dashboard({
         activeModsetName={activeModsetName}
         mods={mods}
         loading={loading}
-        error={error}
         updateExportOrder={updateExportOrder}
       />}
+      </>}
 
       <section className="dashboard-card activity-card">
         <div className="section-title-row">
-          <h2 className="section-title">Changelog</h2>
+          <h2 className="section-title">Modset changes</h2>
           <button
             aria-controls={activityContentId}
             aria-expanded={isActivityExpanded}
@@ -199,7 +204,7 @@ export function Dashboard({
         </div>
         {isActivityExpanded && (
           <div id={activityContentId}>
-            <ResourceStatus state={activityLoad} label="modset changelog" />
+            <ResourceStatus state={activityLoad} label="modset changes" />
             {activityLoad.loaded && !activityLoad.error && <>
             {modsetActivity.length > 0 ? (
               <div className="compact-list activity-list">
@@ -208,7 +213,6 @@ export function Dashboard({
                   const content = (
                     <>
                       <Activity className="activity-entry-icon" size={18} />
-                      <strong className="activity-entry-title">{modsetActivityTitle(entry)}</strong>
                       <small className="activity-entry-summary">{modsetActivitySummary(entry)}</small>
                       <time className="activity-entry-time" dateTime={entry.created_at}>{formatDate(entry.created_at)}</time>
                     </>

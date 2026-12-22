@@ -18,6 +18,7 @@ import type {
   UserGroup,
   GroupWrite,
   GroupPermission,
+  AuditFilter,
 } from "../types";
 
 export type ReleaseStatus = {
@@ -30,8 +31,8 @@ export type ReleaseStatus = {
 export type ModVersionSelection = { id: string; current_version: string; latest_version: string };
 
 export type SyncSettings = {name: string; baseUrl: string; gameServer?: {host: string; port: number; passwordRequired: boolean}};
-export type SyncAccessStatus = {configuration: SyncSettings | null; downloadable: boolean; key_available: boolean; enabled: boolean; usable: boolean; can_enable: boolean; created_at: string | null; last_used_at: string | null; base_url: string};
-export type SyncAccessOverview = SyncAccessStatus & {modset_id: number; modset_name: string; owner_username: string | null; parent_modset_id: number | null; parent_modset_name: string | null; created_by: string | null};
+export type SyncAccessStatus = {configuration: SyncSettings | null; downloadable: boolean; key_available: boolean; enabled: boolean; usable: boolean; can_enable: boolean; blocked_reason?: "renewal_required" | null; created_at: string | null; last_used_at: string | null; base_url: string};
+export type SyncAccessOverview = SyncAccessStatus & {modset_id: number; modset_name: string; owner_username: string | null; parent_modset_id: number | null; parent_modset_name: string | null; created_by: string | null; created_by_user_id?: number | null};
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -150,8 +151,8 @@ export function createApiClient(onUnauthorized?: () => void) {
       const response = await request(withModset("/mods", modsetId));
       return readJsonOrThrow<Mod[]>(response, "Could not load mod list.");
     },
-    async createMod(id: string, currentVersion: string | null, modsetId?: number | null) {
-      const response = await request(withModset("/mods", modsetId), { method: "POST", json: { id, current_version: currentVersion } });
+    async createMod(id: string, modsetId?: number | null) {
+      const response = await request(withModset("/mods", modsetId), { method: "POST", json: { id } });
       return readJsonOrThrow<Mod>(response, "Could not add mod.");
     },
     async listRefreshJobs(modsetId: number) {
@@ -323,8 +324,8 @@ export function createApiClient(onUnauthorized?: () => void) {
         throw new Error(payload?.detail ?? "Could not reset password.");
       }
     },
-    async listAuditLogs(limit = 25, offset = 0) {
-      const response = await request(`/audit?limit=${limit}&offset=${offset}`);
+    async listAuditLogs(limit = 25, offset = 0, filter: AuditFilter = "all") {
+      const response = await request(`/audit?limit=${limit}&offset=${offset}${filter === "all" ? "" : `&category=${filter}`}`);
       return readJsonOrThrow<AuditLog[]>(response, "Could not load audit log.");
     },
     async getSchedulerStatus() {

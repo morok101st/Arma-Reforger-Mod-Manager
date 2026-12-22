@@ -22,6 +22,7 @@ def migrate_schema(engine: Engine) -> None:
         _migrate_base_order(engine)
         _migrate_sync_access(engine)
         _migrate_sync_configuration(engine)
+        _migrate_sync_without_user(engine)
         _migrate_oidc_group_memberships(engine)
         return
 
@@ -84,6 +85,7 @@ def migrate_schema(engine: Engine) -> None:
     _migrate_base_order(engine)
     _migrate_sync_access(engine)
     _migrate_sync_configuration(engine)
+    _migrate_sync_without_user(engine)
     _migrate_oidc_group_memberships(engine)
 
 
@@ -499,3 +501,21 @@ def _migrate_sync_configuration(engine: Engine) -> None:
         if "configuration" not in columns:
             connection.execute(text("ALTER TABLE modset_sync_access ADD COLUMN configuration JSON"))
         connection.execute(text("INSERT INTO schema_migrations (version) VALUES ('006_sync_configuration') ON CONFLICT DO NOTHING"))
+
+
+def _migrate_sync_without_user(engine: Engine) -> None:
+    """Sync keys stop depending on their creator. Keys that are blocked today must not come back to life."""
+    with engine.begin() as connection:
+        if engine.dialect.name == "sqlite":
+            connection.exec_driver_sql("BEGIN")
+        if engine.dialect.name == "postgresql":
+            connection.execute(text("SELECT pg_advisory_xact_lock(674293501)"))
+        if connection.execute(text("SELECT 1 FROM schema_migrations WHERE version='008_sync_access_without_user'")).first():
+            return
+        if "requires_renewal" not in {column["name"] for column in inspect(connection).get_columns("modset_sync_access")}:
+            connection.execute(text("ALTER TABLE modset_sync_access ADD COLUMN requires_renewal BOOLEAN NOT NULL DEFAULT false"))
+        connection.execute(text(
+            "UPDATE modset_sync_access SET requires_renewal = true WHERE creator_user_id IS NULL "
+            "OR creator_user_id NOT IN (SELECT id FROM users WHERE is_active AND role = 'admin')"
+        ))
+        connection.execute(text("INSERT INTO schema_migrations (version) VALUES ('008_sync_access_without_user') ON CONFLICT DO NOTHING"))

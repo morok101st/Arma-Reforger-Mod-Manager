@@ -46,7 +46,7 @@ export function SyncAccessWizard({api, entry, modsets, onClose, onSaved}: {api: 
         <fieldset disabled={action.loading} className="sync-wizard-fields">
         {step === 0 && <>
           {entry ? <p>Modset: <strong>{entry.modset_name}</strong></p> : <label>Modset<CustomSelect value={modsetId} ariaLabel="Sync modset" onChange={id => {setModsetId(id); if (!name.trim()) setName(modsets.find(set => set.id === Number(id))?.name ?? "");}} options={[{value:"",label:"Choose a modset"},...modsets.map(set => ({value:String(set.id),label:set.name}))]} /></label>}
-          {selected?.parent_modset_id && <p className="muted">Includes inherited mods and binding versions from {selected.parent_modset_name ?? "the parent"}. Changing or detaching the parent disables this access.</p>}
+          {selected?.parent_modset_id && <p className="muted">Includes inherited mods and binding versions from {selected.parent_modset_name ?? "the parent"}. The access keeps working when the modset or its parent changes.</p>}
           <label>Access name<input value={name} onChange={event => setName(event.target.value)} maxLength={120} required /></label>
           <p className="muted">Choose a name users will recognize in the sync app. One access can be configured per modset.</p>
         </>}

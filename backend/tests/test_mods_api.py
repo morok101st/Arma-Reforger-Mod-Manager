@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 import asyncio
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app import main as app_main
 from app.models import AuditLog, DiscordWebhookDelivery, Mod, UserMod
@@ -144,6 +145,48 @@ class ModsApiTestCase(ApiTestCase):
             self.assertFalse(mods["PARENTMOD001"]["is_dependency"])
             self.assertTrue(mods["DEPMOD001"]["is_dependency"])
             self.assertEqual(mods["DEPMOD001"]["load_order"], 500)
+
+    def test_adding_a_mod_again_is_refused_and_keeps_its_version(self) -> None:
+        with patch("app.services.fetch_and_upsert_mods", new=AsyncMock()) as fetch, \
+             patch("app.routers.mods.schedule_mod_metadata_refresh"), \
+             TestClient(app_main.app) as client:
+            self.login_admin(client)
+            created = client.post("/mods", json={"id": "TWICE001", "current_version": "1.0.0"})
+            self.assertEqual(created.status_code, 201, created.text)
+            again = client.post("/mods", json={"id": "TWICE001"})
+            self.assertEqual(again.status_code, 409, again.text)
+            self.assertIn("already in this modset", again.json()["detail"])
+            self.assertEqual(client.get("/mods/TWICE001").json()["current_version"], "1.0.0")
+            self.assertEqual(fetch.await_count, 1)
+
+    def test_adding_an_automatic_dependency_makes_it_manual_without_clearing_it(self) -> None:
+        with patch("app.services.fetch_and_upsert_mods", new=AsyncMock()), \
+             patch("app.routers.mods.schedule_mod_metadata_refresh"), \
+             TestClient(app_main.app) as client:
+            self.login_admin(client)
+            self.assertEqual(client.post("/mods", json={"id": "AUTODEP1", "current_version": "2.0.0"}).status_code, 201)
+            with self.SessionLocal() as db:
+                row = db.scalar(select(UserMod).where(UserMod.mod_id == "AUTODEP1"))
+                row.tracking_reason = "dependency"
+                db.commit()
+            added = client.post("/mods", json={"id": "AUTODEP1"})
+            self.assertEqual(added.status_code, 201, added.text)
+            self.assertEqual(added.json()["current_version"], "2.0.0")
+            with self.SessionLocal() as db:
+                self.assertEqual(db.scalar(select(UserMod).where(UserMod.mod_id == "AUTODEP1")).tracking_reason, "manual")
+
+    def test_failed_workshop_lookup_leaves_nothing_tracked(self) -> None:
+        failure = AsyncMock(side_effect=RuntimeError("404 Not Found"))
+        with patch("app.services.fetch_and_upsert_mods", new=failure), \
+             patch("app.routers.mods.schedule_mod_metadata_refresh") as schedule_refresh, \
+             TestClient(app_main.app) as client:
+            self.login_admin(client)
+            response = client.post("/mods", json={"id": "MISSING01", "current_version": "1.0.0"})
+            self.assertEqual(response.status_code, 502, response.text)
+            with self.SessionLocal() as db:
+                self.assertIsNone(db.get(Mod, "MISSING01"))
+                self.assertIsNone(db.scalar(select(UserMod).where(UserMod.mod_id == "MISSING01")))
+            schedule_refresh.assert_not_called()
 
     def test_create_mod_defers_reliable_version_refresh(self) -> None:
         with TestClient(app_main.app) as client:
