@@ -112,7 +112,7 @@ export function useAppActions({
 
   const createUser = React.useCallback(
     async (username: string, password: string, role: UserAccount["role"]) => {
-      await action.run(() => admin.createUser(username, password, role), { rethrow: true });
+      await action.run(() => admin.createUser(username, password, role), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
@@ -126,7 +126,7 @@ export function useAppActions({
 
   const updateUserAccount = React.useCallback(
     async (userId: number, payload: UserAccountUpdate) => {
-      await action.run(() => admin.updateUserAccount(userId, payload), { rethrow: true });
+      await action.run(() => admin.updateUserAccount(userId, payload), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
@@ -147,7 +147,7 @@ export function useAppActions({
 
   const deleteUser = React.useCallback(
     async (userId: number) => {
-      await action.run(() => admin.deleteUser(userId), { rethrow: true });
+      await action.run(() => admin.deleteUser(userId), { rethrow: true, reportError: false });
     },
     [action, admin],
   );

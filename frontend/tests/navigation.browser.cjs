@@ -699,6 +699,37 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await role.waitFor();
       assert(await role.evaluate(node => node === document.activeElement));
     });
+    await test("user dialogs keep errors local and delete separately", async ({ page, start, f }) => {
+      await start("?view=admin&section=users");
+      const openRow = async (action) => {
+        await page.locator(".users-table summary").first().click();
+        await page.locator(".users-table").getByRole("button", { name: action, exact: true }).click();
+      };
+      const dialog = page.getByRole("dialog");
+      await page.getByRole("button", { name: "Create user", exact: true }).click();
+      await dialog.getByLabel("Username", { exact: true }).fill("bad name");
+      await dialog.getByLabel("Initial password", { exact: true }).fill("not-a-real-password");
+      assert(await dialog.getByRole("button", { name: "Create", exact: true }).isDisabled());
+      await page.keyboard.press("Escape");
+      await openRow("Edit");
+      assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
+      assert.equal(await dialog.getByRole("button", { name: "Delete", exact: true }).count(), 0);
+      await page.route("**/api/users/*", (route) => route.fulfill({ status: 400, json: { detail: "Rejected for test." } }));
+      await dialog.getByLabel("Reset password", { exact: true }).fill("not-a-real-password");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await dialog.getByText("Rejected for test.").waitFor();
+      await page.keyboard.press("Escape");
+      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      await openRow("Edit");
+      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      await page.keyboard.press("Escape");
+      await page.route("**/api/users", (route) => route.fulfill({ json: [{ id: 2, username: "viewer", role: "user", is_active: true, auth_provider: "local", last_login_at: null }] }));
+      await start("?view=admin&section=users");
+      await openRow("Delete");
+      await page.getByRole("dialog", { name: "Delete user viewer" }).waitFor();
+      assert.equal(await dialog.getByRole("button", { name: "Save", exact: true }).count(), 0);
+      assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate(node => node === document.activeElement));
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],

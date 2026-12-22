@@ -116,7 +116,7 @@ export function ModsetManagement({
               {Boolean(modset.child_modsets_count) && <span className="resource-info-badge">Parent of {modset.child_modsets_count} {modset.child_modsets_count === 1 ? "child modset" : "child modsets"}</span>}
             </div>
           </div></td>
-          <td><span className="mobile-cell-label">Owner</span>{modset.is_owner ? "You" : modset.owner_username ?? "Unknown"}</td>
+          <td><span className="mobile-cell-label">Owner</span>{modset.is_owner ? "You" : modset.owner_username ?? "No owner"}</td>
           <td>
             <span className="mobile-cell-label">Access</span>
             <div className="modset-badges">
