@@ -9,6 +9,7 @@ import type { AuditFilter, AuditLog, AuthUser, DiscordWebhook, Modset, UserAccou
 import { CustomSelect, Dialog, DialogTabs, Info, MemberChecklist, RowActions } from "./common";
 import { DiscordWebhookAdmin } from "./DiscordWebhookAdmin";
 import type { UserGroup } from "../types";
+import type { SyncAccessOverview } from "../lib/api";
 
 const roleLabels: Record<UserRole, string> = { user: "User", admin: "Admin" };
 
@@ -24,6 +25,7 @@ export function UserAdmin({
   groupError,
   groupManagement,
   syncManagement,
+  listSyncAccess,
   users,
   webhooks,
   modsets,
@@ -54,6 +56,7 @@ export function UserAdmin({
   groupError: string | null;
   groupManagement: React.ReactNode;
   syncManagement: React.ReactNode;
+  listSyncAccess: () => Promise<SyncAccessOverview[]>;
   users: UserAccount[];
   webhooks: DiscordWebhook[];
   modsets: Modset[];
@@ -95,6 +98,28 @@ export function UserAdmin({
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [auditFilter, setAuditFilter] = React.useState<AuditFilter>("all");
 
+  // Sync keys keep working when their issuer loses access, so the dialogs have to say so.
+  const [syncRows, setSyncRows] = React.useState<SyncAccessOverview[] | null>(null);
+  const [syncCheckFailed, setSyncCheckFailed] = React.useState(false);
+  function checkSyncKeys() {
+    setSyncRows(null);
+    setSyncCheckFailed(false);
+    listSyncAccess().then(setSyncRows).catch(() => setSyncCheckFailed(true));
+  }
+  function renderSyncKeyWarning(user: UserAccount) {
+    const names = (syncRows ?? []).filter(row => row.created_by_user_id === user.id && row.can_enable).map(row => row.configuration?.name ?? row.modset_name);
+    if (!syncCheckFailed && names.length === 0) return null;
+    return <div className="danger-callout" role="status">
+      <TriangleAlert className="status-icon warn" size={20} />
+      <div>
+        <strong>{syncCheckFailed ? "Sync keys not checked" : "Sync keys keep working"}</strong>
+        <span>{syncCheckFailed
+          ? "Could not check whether this user issued sync keys. See Sync access."
+          : `${user.username} issued the keys for: ${names.join(", ")}. Renew them under Sync access if this person should lose access.`}</span>
+      </div>
+    </div>;
+  }
+
   const editUser = users.find((user) => user.id === editUserId) ?? null;
   const deleteTarget = users.find((user) => user.id === deleteUserId) ?? null;
   const ownedModsets = deleteTarget && loadStates.modsets.loaded && !loadStates.modsets.error
@@ -128,6 +153,7 @@ export function UserAdmin({
 
   function openEditUser(user: UserAccount) {
     setFormError(null);
+    checkSyncKeys();
     setEditUserId(user.id);
     setEditTab("account");
     setEditRole(user.role);
@@ -242,7 +268,7 @@ export function UserAdmin({
                       <button disabled={loading || !groupsLoad.loaded || Boolean(groupsLoad.error)} title={groupsLoad.error ? "Group memberships could not be loaded." : undefined} onClick={() => openEditUser(user)} type="button">
                         <Pencil size={16} /> Edit
                       </button>
-                      <button className="modset-delete-action" disabled={loading || user.id === currentUser.id} title={user.id === currentUser.id ? "You cannot delete your own account." : undefined} onClick={() => { setDeleteError(null); setDeleteUserId(user.id); }} type="button">
+                      <button className="modset-delete-action" disabled={loading || user.id === currentUser.id} title={user.id === currentUser.id ? "You cannot delete your own account." : undefined} onClick={() => { setDeleteError(null); checkSyncKeys(); setDeleteUserId(user.id); }} type="button">
                         <Trash2 size={16} /> Delete
                       </button>
                     </RowActions>
@@ -317,6 +343,7 @@ export function UserAdmin({
               <form className="dialog-form" onSubmit={event => { handleEditUser(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not save user.")); }}>
                 {formError && <p className="error-box" role="alert">{formError}</p>}
                 <ResourceStatus state={groupsLoad} label="group memberships" />
+                {((editUser.is_active && !editIsActive) || (editUser.role === "admin" && editRole !== "admin")) && renderSyncKeyWarning(editUser)}
                 <DialogTabs stableHeight label="User settings" active={editTab} onChange={setEditTab} tabs={[
                   { key: "account", label: "Account", content: <div className="dialog-form">
                     <label>
@@ -395,6 +422,7 @@ export function UserAdmin({
                 </div>}
                 <p className="muted">Delete <strong>{deleteTarget.username}</strong> permanently? This cannot be undone.</p>
                 {deleteError && <p className="error-box" role="alert">{deleteError}</p>}
+                {renderSyncKeyWarning(deleteTarget)}
                 <div className="dialog-actions">
                   <button className="secondary-button compact" data-dialog-initial-focus onClick={() => setDeleteUserId(null)} type="button">
                     Cancel

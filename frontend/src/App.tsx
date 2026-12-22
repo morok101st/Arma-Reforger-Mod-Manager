@@ -318,6 +318,7 @@ export function App() {
             actionError={actions.error}
             groups={groups.groups}
             groupError={groups.error}
+            listSyncAccess={() => auth.api.listSyncAccess()}
             syncManagement={adminSection === "sync" ? <SyncAccessAdmin api={auth.api} /> : null}
             groupManagement={<GroupAdmin data={groups} users={admin.users} usersLoad={admin.loadStates.users} />}
             users={admin.users}

@@ -131,7 +131,7 @@ class SyncAccessTestCase(ApiTestCase):
             self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 401)
             self.assertEqual(client.post(f"/admin/sync-access/{child}/enable").status_code, 409)
 
-    def test_creator_status_role_ownership_and_reader_writer_boundaries(self):
+    def test_key_outlives_its_creator_and_management_stays_admin_only(self):
         owner = self._create_user("owner", "very-secure-owner-pass")
         reader = self._create_user("reader", "very-secure-reader-pass")
         with TestClient(app_main.app) as client:
@@ -142,12 +142,15 @@ class SyncAccessTestCase(ApiTestCase):
             with self.SessionLocal() as db:
                 admin = db.scalar(select(User).where(User.username == "admin")); admin_id = admin.id
                 admin.is_active = False; db.commit()
-            self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 403)
+            self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 200)
             with self.SessionLocal() as db:
                 admin = db.get(User, admin_id); admin.is_active = True
                 db.get(ModSet, mid).owner_user_id = owner.id
                 admin.role = "user"; db.commit()
-            self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 403)
+            self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 200)
+            with self.SessionLocal() as db:
+                db.get(ModsetSyncAccess, mid).creator_user_id = None; db.commit()
+            self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 200)
             client.cookies.clear()
             client.post("/auth/login", json={"username":"owner", "password":"very-secure-owner-pass"})
             self.assertEqual(client.post(f"/modsets/{mid}/sync-access").status_code, 403)
@@ -159,11 +162,33 @@ class SyncAccessTestCase(ApiTestCase):
             client.cookies.clear(); client.post("/auth/login", json={"username":"reader", "password":"very-secure-reader-pass"})
             for method in [client.get, client.post, client.delete]:
                 self.assertEqual(method(f"/modsets/{mid}/sync-access").status_code, 403)
-            with self.SessionLocal() as db:
-                db.get(ModSet, mid).owner_user_id = reader.id; db.commit()
-            self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 403)
 
-    def test_admin_overview_and_legacy_owner_keys_are_blocked(self):
+    def test_upgrade_keeps_blocked_keys_blocked_until_renewal(self):
+        owner = self._create_user("owner", "very-secure-owner-pass")
+        with TestClient(app_main.app) as client:
+            self.login_admin(client)
+            kept = self.create(client, "Kept")
+            stale = self.create(client, "Stale")
+            kept_key, stale_key = self.issue(client, kept), self.issue(client, stale)
+            with self.SessionLocal() as db:
+                db.get(ModsetSyncAccess, stale).creator_user_id = owner.id
+                db.commit()
+            with self.engine.begin() as conn:
+                conn.execute(text("ALTER TABLE modset_sync_access DROP COLUMN requires_renewal"))
+                conn.execute(text("DELETE FROM schema_migrations WHERE version='008_sync_access_without_user'"))
+            migrate_schema(self.engine)
+            export = lambda mid, key: client.get(f"/sync/modsets/{mid}/export", headers=self.headers(key)).status_code
+            self.assertEqual(export(kept, kept_key), 200)
+            self.assertEqual(export(stale, stale_key), 403)
+            rows = {row["modset_id"]: row for row in client.get("/admin/sync-access").json()}
+            self.assertEqual(rows[stale]["blocked_reason"], "renewal_required")
+            self.assertEqual(client.post(f"/admin/sync-access/{stale}/enable").status_code, 409)
+            self.assertEqual(client.post(f"/admin/sync-access/{stale}/renew-key").status_code, 200)
+            migrate_schema(self.engine)
+            rows = {row["modset_id"]: row for row in client.get("/admin/sync-access").json()}
+            self.assertTrue(rows[stale]["usable"])
+
+    def test_admin_overview_and_keys_needing_renewal(self):
         owner = self._create_user("owner", "very-secure-owner-pass")
         with TestClient(app_main.app) as client:
             self.login_admin(client)
@@ -185,8 +210,8 @@ class SyncAccessTestCase(ApiTestCase):
             self.assertNotIn(key, response.text)
             self.assertNotIn("key_hash", response.text)
             with self.SessionLocal() as db:
-                # Simulate a release issued by an owner before admin-only management.
-                db.get(ModsetSyncAccess, child).creator_user_id = owner.id
+                # A key the upgrade marked as blocked.
+                db.get(ModsetSyncAccess, child).requires_renewal = True
                 db.commit()
             self.assertEqual(client.get(f"/sync/modsets/{child}/export", headers=self.headers(key)).status_code, 403)
             rows = {row["modset_id"]:row for row in client.get("/admin/sync-access").json()}
@@ -390,7 +415,7 @@ class SyncAccessTestCase(ApiTestCase):
                         row=db.get(ModsetSyncAccess,mid)
                         if state=="disabled":row.is_active=False
                         if state=="legacy":row.encrypted_key=None
-                        if state=="blocked":row.creator_user_id=None
+                        if state=="blocked":row.requires_renewal=True
                         db.commit()
                     self.assertEqual(client.delete(f"/admin/sync-access/{mid}").status_code,204)
                     with self.SessionLocal() as db:self.assertIsNone(db.get(ModsetSyncAccess,mid))

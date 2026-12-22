@@ -167,6 +167,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
             (m) => added.get(`${set}:${m.id}`) === m,
           ),
         ].filter((m) => !removed.has(`${set}:${m.id}`));
+      else if (path === "/admin/sync-access") data = [];
       else if (path === "/scheduler/status")
         data = {
           scheduler_timezone: "Europe/Berlin",
@@ -810,6 +811,25 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await openRow("Delete");
       assert.equal(await dialog.getByText("Rejected for test", { exact: false }).count(), 0);
       await page.keyboard.press("Escape");
+    });
+    await test("user dialogs warn about sync keys that outlive the user", async ({ page, start }) => {
+      await page.route("**/api/users", (route) => route.fulfill({ json: [{ id: 7, username: "second.admin", role: "admin", is_active: true, auth_provider: "local", has_local_password: true, last_login_at: null }] }));
+      await page.route("**/api/admin/sync-access", (route) => route.fulfill({ json: [{ modset_id: 1, modset_name: "Alpha", created_by_user_id: 7, can_enable: true, configuration: { name: "Community" } }] }));
+      await start("?view=admin&section=users");
+      await page.waitForLoadState("networkidle");
+      const openRow = async (action) => {
+        await page.locator(".users-table summary").first().click();
+        await page.locator(".users-table").getByRole("button", { name: action, exact: true }).click();
+      };
+      const dialog = page.getByRole("dialog");
+      await openRow("Delete");
+      await dialog.getByText("second.admin issued the keys for: Community.", { exact: false }).waitFor();
+      await page.keyboard.press("Escape");
+      await openRow("Edit");
+      assert.equal(await dialog.getByText("Sync keys keep working").count(), 0);
+      await dialog.getByRole("combobox", { name: /^Status for / }).click();
+      await page.getByRole("option", { name: "Disabled", exact: true }).click();
+      await dialog.getByText("Sync keys keep working").waitFor();
     });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
