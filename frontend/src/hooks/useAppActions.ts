@@ -119,7 +119,7 @@ export function useAppActions({
 
   const createDiscordWebhook = React.useCallback(
     async (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => {
-      await action.run(() => admin.createDiscordWebhook(payload), { rethrow: true });
+      await action.run(() => admin.createDiscordWebhook(payload), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
@@ -133,7 +133,7 @@ export function useAppActions({
 
   const updateDiscordWebhook = React.useCallback(
     async (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => {
-      await action.run(() => admin.updateDiscordWebhook(webhookId, payload), { rethrow: true });
+      await action.run(() => admin.updateDiscordWebhook(webhookId, payload), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
@@ -154,14 +154,14 @@ export function useAppActions({
 
   const deleteDiscordWebhook = React.useCallback(
     async (webhookId: number) => {
-      await action.run(() => admin.deleteDiscordWebhook(webhookId), { rethrow: true });
+      await action.run(() => admin.deleteDiscordWebhook(webhookId), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const testDiscordWebhook = React.useCallback(
     async (webhookId: number) => {
-      await action.run(() => admin.testDiscordWebhook(webhookId), { rethrow: true });
+      await action.run(() => admin.testDiscordWebhook(webhookId), { rethrow: true, reportError: false });
     },
     [action, admin],
   );

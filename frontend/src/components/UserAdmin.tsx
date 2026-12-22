@@ -261,7 +261,6 @@ export function UserAdmin({
             <ResourceStatus state={loadStates.webhooks} label="Discord webhooks" />
             <ResourceStatus state={loadStates.modsets} label="notification modsets" />
             {loadStates.webhooks.loaded && !loadStates.webhooks.error && loadStates.modsets.loaded && !loadStates.modsets.error && <DiscordWebhookAdmin
-            error={actionError}
             webhooks={webhooks}
             modsets={modsets}
             loading={loading}

@@ -815,13 +815,6 @@ button:disabled {
 
 .webhook-current-url { overflow-wrap: anywhere; }
 
-.webhook-modset-selection {
-  border-block: 1px solid var(--md-sys-color-outline-variant);
-  display: grid;
-  gap: 12px;
-  padding-block: 12px;
-}
-
 .webhook-modset-selection-header {
   align-items: center;
   display: flex;
@@ -834,61 +827,6 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.webhook-modset-checkboxes {
-  display: grid;
-  max-height: 220px;
-  overflow: auto;
-  padding-right: 4px;
-}
-
-.webhook-modset-row {
-  align-items: center;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  cursor: pointer;
-  display: flex;
-  gap: 10px;
-  justify-content: flex-start;
-  margin: 0;
-  padding: 10px 12px;
-}
-
-.webhook-modset-row:hover {
-  background: var(--md-sys-color-surface-hover);
-}
-
-.webhook-modset-row input {
-  flex-shrink: 0;
-  margin: 0;
-}
-
-.webhook-modset-label {
-  align-items: center;
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.webhook-modset-group {
-  align-items: center;
-  background: color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent);
-  border-radius: 999px;
-  color: var(--md-sys-color-primary);
-  display: inline-flex;
-  font-size: 11px;
-  font-weight: 600;
-  gap: 4px;
-  padding: 2px 8px;
-  text-transform: uppercase;
-}
-
-:root[data-theme="dark"] .webhook-modset-group {
-  background: rgba(255, 206, 58, 0.12);
-  border-color: rgba(255, 206, 58, 0.24);
 }
 
 .resource-status-badge,
@@ -1934,6 +1872,8 @@ button:focus-visible,
 }
 .group-options .checkbox-row:is(:hover, :focus-within) { background: var(--md-sys-color-surface-hover); }
 .group-options .checkbox-row input { flex-shrink: 0; margin: 0; }
+.error-box { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .webhook-modset-picker .group-member-list.searchable { height: 11rem; } }
 .field-with-hint { display: grid; gap: 6px; }
 .field-with-hint > small { font-size: 13px; }
 @media (pointer: coarse) { .group-options .checkbox-row, .checklist-tools > .checkbox-row { min-height: 44px; } }

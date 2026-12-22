@@ -761,6 +761,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       const many = Array.from({ length: 60 }, (_, index) => ({ id: index + 100, username: `user-${String(index).padStart(2, "0")}`, role: "user", is_active: true, auth_provider: "local", last_login_at: null }));
       await page.route("**/api/users", (route) => route.fulfill({ json: many }));
       await start("?view=admin&section=groups");
+      // The section reloads on mount and briefly disables its buttons; a click in that gap is lost.
+      await page.waitForLoadState("networkidle");
       await page.getByRole("button", { name: "Create group", exact: true }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("tab", { name: /^Members/ }).click();
@@ -778,6 +780,36 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await dialog.getByLabel("Find members").fill("nobody");
       await dialog.getByText("No matches.").waitFor();
       assert.equal(await height(), before);
+    });
+    await test("webhook dialogs warn, validate and keep errors local", async ({ page, start }) => {
+      await start("?view=admin&section=discord");
+      const openRow = async (action) => {
+        await page.locator(".discord-table summary").first().click();
+        await page.locator(".discord-table").getByRole("button", { name: action, exact: true }).click();
+      };
+      const dialog = page.getByRole("dialog");
+      const longError = "Rejected for test: https://example.invalid/" + "x".repeat(160);
+      await page.route("**/api/discord-webhooks/1**", (route) => route.fulfill({ status: 502, json: { detail: longError } }));
+      await openRow("Test");
+      await page.getByText("Workshop alerts: Rejected for test", { exact: false }).waitFor();
+      assert.equal(await page.getByText("Test sent").count(), 0);
+      await openRow("Edit");
+      assert.equal(await dialog.getByText("Rejected for test", { exact: false }).count(), 0);
+      assert.equal(await dialog.getByRole("tab", { name: /^Modsets/ }).getAttribute("aria-selected"), "true");
+      assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
+      await dialog.getByRole("button", { name: "None", exact: true }).click();
+      await dialog.getByText("This webhook is active but will never send update alerts.").waitFor();
+      await dialog.getByRole("tab", { name: "General", exact: true }).click();
+      await dialog.getByLabel("Webhook URL", { exact: true }).fill("http://example.com");
+      assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
+      await dialog.getByLabel("Webhook URL", { exact: true }).fill("");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await dialog.getByText("Rejected for test", { exact: false }).waitFor();
+      assert(await dialog.locator(".dialog-panel").evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+      await page.keyboard.press("Escape");
+      await openRow("Delete");
+      assert.equal(await dialog.getByText("Rejected for test", { exact: false }).count(), 0);
+      await page.keyboard.press("Escape");
     });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
