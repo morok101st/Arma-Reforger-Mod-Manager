@@ -56,6 +56,13 @@ _metadata_refresh_workers_started = False
 async def create_mod(db: Session, payload: ModCreate, modset_id: int, defer_metadata_refresh: bool = False) -> ModRead:
     if inherited_mapping(db, modset_id, payload.id):
         raise HTTPException(status_code=409, detail="This mod is inherited. Its version is managed in the parent modset.")
+    existing = get_user_mod_or_none(db, payload.id, modset_id)
+    if existing and existing.tracking_reason == "manual":
+        raise HTTPException(status_code=409, detail="This mod is already in this modset. Change its version in the mod view.")
+    if defer_metadata_refresh:
+        # Ask the Workshop before tracking anything, so a wrong ID leaves nothing behind.
+        await fetch_and_upsert_mods(db, WorkshopScraper(get_settings().workshop_base_url), [payload.id])
+        db.flush()
     mod = db.get(Mod, payload.id)
     if not mod:
         mod = Mod(id=payload.id)
@@ -74,14 +81,14 @@ async def create_mod(db: Session, payload: ModCreate, modset_id: int, defer_meta
             )
         )
     else:
-        user_mod.current_version = payload.current_version
-        user_mod.pinned = payload.pinned
+        # An automatically tracked dependency becomes a manual mod; adding never clears a version.
+        user_mod.current_version = payload.current_version or user_mod.current_version
+        user_mod.pinned = payload.pinned or user_mod.pinned
         user_mod.tracking_reason = "manual"
 
     synchronize_derived_modsets(db, modset_id)
     db.commit()
     if defer_metadata_refresh:
-        await fetch_and_upsert_mods(db, WorkshopScraper(get_settings().workshop_base_url), [payload.id])
         synchronize_dependency_tracking_for_modset_state(db, modset_id)
     else:
         await refresh_mod(db, payload.id, modset_id, send_update_notifications=False)

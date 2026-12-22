@@ -19,6 +19,12 @@ class UserModUpdate(BaseModel):
     load_order: int | None = Field(default=None, ge=0, le=999999)
 
 
+class ModVersionSelection(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    current_version: str = Field(min_length=1, max_length=80)
+    latest_version: str = Field(min_length=1, max_length=80)
+
+
 class DependencyRead(BaseModel):
     id: str | None = None
     name: str

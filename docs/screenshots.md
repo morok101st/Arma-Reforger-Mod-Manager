@@ -1,12 +1,18 @@
 # Interface gallery
 
-All captures show the **1.1.0** interface with **fictional demonstration data**. Build versions, account names and server details are illustrative. The capture script uses a read-only mocked API fixture.
+All captures use **fictional demonstration data**. The Workspace overview and Review updates dialog show the development build. The remaining captures show the **1.1.0** interface. Build versions, account names and server details are illustrative. The capture script uses a read-only mocked API fixture.
 
 ## Workspace
 
 ![Dark workspace overview with Version health and mod browser](images/workspace-dark.png)
 
-Global navigation, the active-modset toolbar and four Version health categories. Export order and modset activity remain collapsible below the overview.
+Global navigation, the active-modset toolbar and four Version health categories. **Review updates** appears beside **Export modset** when there are eligible updates. Export order and modset activity remain collapsible below the overview.
+
+### Reviewing mod updates
+
+![Review updates dialog with one selected mod and one deselected mod](images/review-updates-dark.png)
+
+The dialog shows the old and new versions for eligible mods. Here, only **Field Operations Core** is selected. [Reviewing mod updates in the user guide](user-guide.md#reviewing-mod-updates).
 
 ## ARMM version and release updates
 

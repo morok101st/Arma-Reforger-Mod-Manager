@@ -24,10 +24,10 @@ export function useGroups(api: ReturnType<typeof createApiClient>, user: AuthUse
   React.useEffect(() => { load().catch(() => null); }, [load]);
 
   async function save(id: number | null, payload: GroupWrite) {
-    await action.run(async () => { await api.saveGroup(id, payload); await Promise.allSettled([load(), onChanged()]); }, { rethrow: true });
+    await action.run(async () => { await api.saveGroup(id, payload); await Promise.allSettled([load(), onChanged()]); }, { rethrow: true, reportError: false });
   }
   async function remove(id: number) {
-    await action.run(async () => { await api.deleteGroup(id); await Promise.allSettled([load(), onChanged()]); }, { rethrow: true });
+    await action.run(async () => { await api.deleteGroup(id); await Promise.allSettled([load(), onChanged()]); }, { rethrow: true, reportError: false });
   }
   async function saveUserGroups(userId: number, groupIds: number[]) {
     await action.run(async () => {

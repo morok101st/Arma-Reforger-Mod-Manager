@@ -1,5 +1,5 @@
 import React from "react";
-import { Download, Home, Layers3, LogOut, Menu, Moon, Plus, Shield, Sun, User } from "lucide-react";
+import { Download, Home, Layers3, LogOut, Menu, Moon, Plus, RefreshCw, Shield, Sun, User } from "lucide-react";
 
 import { AddModDialog } from "./components/AddModDialog";
 import { BrandLogo } from "./components/BrandLogo";
@@ -12,6 +12,7 @@ import { ModsetManagement } from "./components/ModsetManagement";
 import { CustomSelect, focusableElements } from "./components/common";
 import { ResourceStatus } from "./components/ResourceStatus";
 import { ReleaseInfo } from "./components/ReleaseInfo";
+import { ReviewUpdatesDialog, versionUpdateCandidates } from "./components/ReviewUpdatesDialog";
 import { Sidebar } from "./components/Sidebar";
 import { UserAdmin } from "./components/UserAdmin";
 import { useAppController } from "./hooks/useAppController";
@@ -36,6 +37,11 @@ export function App() {
   const adminSection = view.adminSection;
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
   const [filterCue, setFilterCue] = React.useState(0);
+  const [reviewModsetId, setReviewModsetId] = React.useState<number | null>(null);
+  const [updateNotice, setUpdateNotice] = React.useState<{ modsetId: number; count: number } | null>(null);
+  const updateCandidates = React.useMemo(() => versionUpdateCandidates(mods.mods), [mods.mods]);
+  const { clearExportNotice } = actions;
+  React.useEffect(() => { setReviewModsetId(null); setUpdateNotice(null); clearExportNotice(); }, [view.route, clearExportNotice]);
   React.useEffect(() => {
     function dismissMenus(event: MouseEvent) {
       const target = event.target;
@@ -150,6 +156,7 @@ export function App() {
           oidcEnabled={auth.authConfig.oidc_enabled}
           oidcLoginUrl={auth.api.oidcLoginUrl}
           loginError={auth.loginError}
+          notice={auth.loginNotice}
           loading={actions.loading}
           onSubmit={actions.login}
         />
@@ -231,10 +238,35 @@ export function App() {
               onChange={id => { if (id) { handleActivateModset(id); } }} disabled={actions.loading || !modsetsReady || !modsets.modsets.length} ariaLabel="Active modset" /></label>
           </div>
           <div className="workspace-actions">
-            <button className="secondary-button compact" type="button" disabled={!modsetsReady || !modsReady || !activeModset || actions.loading} onClick={() => activeModset && actions.exportModset(activeModset.id, activeModset.name).catch(() => null)}><Download size={16} /> Export Modset</button>
-            <button className="primary-button compact" type="button" disabled={!canEdit || actions.loading} onClick={handleShowAddMod}><Plus size={16} /> Add mod</button>
+            {view.showDashboard && canEdit && activeModset && updateCandidates.length > 0 &&
+              <button className="secondary-button compact review-updates-button" type="button" disabled={actions.loading}
+                onClick={() => { setUpdateNotice(null); setReviewModsetId(activeModset.id); }}>
+                <RefreshCw size={16} /> Review updates
+              </button>}
+            <button className="secondary-button compact" type="button" disabled={!modsetsReady || !modsReady || !activeModset || actions.loading} onClick={() => activeModset && actions.exportModset(activeModset.id, activeModset.name).catch(() => null)}><Download size={16} /> Export modset</button>
+            <button className="primary-button compact" type="button" disabled={!canEdit || actions.loading} title={activeModset && !activeModset.can_edit ? "You need write access to add mods." : undefined} onClick={handleShowAddMod}><Plus size={16} /> Add mod</button>
           </div>
         </header>}
+        {view.showDashboard && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
+          modsetName={activeModset.name}
+          parentName={activeModset.parent_modset_name}
+          inheritedCount={mods.mods.filter(mod => mod.status === "UPDATE_AVAILABLE" && mod.parent_modset_id).length}
+          childCount={activeModset.child_modsets_count ?? 0}
+          initialCandidates={updateCandidates}
+          onClose={() => setReviewModsetId(null)}
+          onReload={() => mods.loadMods(true)}
+          onApply={async selection => {
+            const result = await auth.api.updateModVersions(activeModset.id, selection);
+            if (result) {
+              setUpdateNotice({ modsetId: activeModset.id, count: result.updated });
+              await Promise.allSettled([mods.loadMods(), mods.loadModsetActivity()]);
+            }
+            return result;
+          }}
+        />}
+        {view.showDashboard && updateNotice && updateNotice.modsetId === activeModset?.id &&
+          <p className="muted" role="status">{updateNotice.count === 1 ? "1 mod updated." : `${updateNotice.count} mods updated.`}</p>}
+        {actions.exportNotice && !view.showUserAdmin && <p className="muted" role="status">{actions.exportNotice}</p>}
         {actions.error && !view.showModsetAdmin && !view.showUserAdmin && <p className="error-box" role="alert">{actions.error}</p>}
         {!view.showModsetAdmin && !view.showUserAdmin && <ResourceStatus state={modsets.loadState} label="modsets" />}
         {routeError ? <div className="placeholder" role="alert"><h1 className="view-title">Page unavailable</h1><p>{routeError}</p>
@@ -256,7 +288,7 @@ export function App() {
             openMod={handleOpenMod}
             activeModsetName={activeModsetName}
             loading={actions.loading}
-            error={actions.error}
+            onAddMod={handleShowAddMod}
             modsetActivityPage={mods.modsetActivityPage}
             canPageBackModsetActivity={mods.canPageBackModsetActivity}
             canPageForwardModsetActivity={mods.canPageForwardModsetActivity}
@@ -292,6 +324,7 @@ export function App() {
             actionError={actions.error}
             groups={groups.groups}
             groupError={groups.error}
+            listSyncAccess={() => auth.api.listSyncAccess()}
             syncManagement={adminSection === "sync" ? <SyncAccessAdmin api={auth.api} /> : null}
             groupManagement={<GroupAdmin data={groups} users={admin.users} usersLoad={admin.loadStates.users} />}
             users={admin.users}
@@ -300,6 +333,8 @@ export function App() {
             currentUser={authUser}
             loading={actions.loading || groups.loading}
             auditLogs={admin.auditLogs}
+            auditFilter={admin.auditFilter}
+            onAuditFilterChange={admin.changeAuditFilter}
             changeOwnPassword={actions.changeOwnPassword}
             createDiscordWebhook={actions.createDiscordWebhook}
             createUser={actions.createUser}

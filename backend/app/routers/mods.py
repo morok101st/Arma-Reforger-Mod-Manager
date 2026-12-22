@@ -1,8 +1,11 @@
 import asyncio
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit
 from app.auth import require_current_user
 from app.database import get_db
 from app.modset_service import ModSetNotFoundError, resolve_modset_id
@@ -15,9 +18,11 @@ from app.mod_router_helpers import (
     raise_mod_not_found,
     raise_workshop_fetch_failed,
 )
-from app.models import ModRefreshJob, User
+from app.models import Mod, ModRefreshJob, ModSet, User, UserMod
 from app.refresh_jobs import enqueue_refresh, execute_refresh, list_refresh_jobs
-from app.schemas_mods import ModCreate, ModRead, ModRefreshJobRead, RefreshResult, UserModUpdate
+from app.schema_enums import ModStatus
+from app.schemas_mods import ModCreate, ModRead, ModRefreshJobRead, ModVersionSelection, RefreshResult, UserModUpdate
+from app.versioning import compare_versions
 from app.services import (
     ModDeleteBlockedError,
     create_mod,
@@ -31,6 +36,63 @@ from app.services import (
 )
 
 router = APIRouter(tags=["mods"])
+
+
+@router.post("/modsets/{modset_id}/version-updates")
+def api_update_mod_versions(
+    modset_id: int,
+    selection: Annotated[list[ModVersionSelection], Body(min_length=1)],
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_current_user),
+) -> dict[str, int]:
+    try:
+        resolve_modset_id(db, current_user, modset_id, write=True)
+    except ModSetNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    expected = {item.id: item for item in selection}
+    if len(expected) != len(selection):
+        raise HTTPException(status_code=422, detail="Each mod can only be selected once.")
+
+    modset = db.get(ModSet, modset_id, with_for_update=True, populate_existing=True)
+    if not modset:
+        raise HTTPException(status_code=404, detail="Modset not found")
+    mappings = db.execute(
+        select(UserMod, Mod)
+        .join(UserMod.mod)
+        .where(UserMod.modset_id == modset_id, UserMod.mod_id.in_(expected))
+        .order_by(UserMod.mod_id)
+        .with_for_update()
+    ).all()
+    inherited = set(db.scalars(
+        select(UserMod.mod_id).where(UserMod.modset_id == modset.base_modset_id, UserMod.mod_id.in_(expected))
+    )) if modset.base_modset_id else set()
+    if inherited or len(mappings) != len(selection) or any(
+        mapping.current_version != expected[mod.id].current_version
+        or mod.latest_version != expected[mod.id].latest_version
+        or compare_versions(mapping.current_version, mod.latest_version) != ModStatus.update_available
+        for mapping, mod in mappings
+    ):
+        raise HTTPException(status_code=409, detail="The available updates changed. Review the refreshed list.")
+
+    for mapping, mod in mappings:
+        previous_version = mapping.current_version
+        mapping.current_version = mod.latest_version
+        mapping.tracking_reason = "manual"
+        record_audit(
+            db, action="mod_updated", entity_type="mod", entity_id=mod.id,
+            actor=current_user, request=request, commit=False,
+            detail={
+                "mod_name": mod.name, "modset_id": modset_id,
+                "current_version_changed": True, "current_version": mapping.current_version,
+                "previous_version": previous_version,
+            },
+        )
+    db.commit()
+    for mod_id in expected:
+        schedule_mod_metadata_refresh(mod_id, modset_id, dependencies_first=True)
+    return {"updated": len(selection)}
 
 
 @router.get("/mods", response_model=list[ModRead])

@@ -2,7 +2,7 @@ import type { UserAccountUpdate } from "../types";
 import React from "react";
 import { useLoadState } from "./useLoadState";
 
-import type { AuditLog, AuthUser, DiscordWebhook, Modset, UserAccount, UserRole } from "../types";
+import type { AuditFilter, AuditLog, AuthUser, DiscordWebhook, Modset, UserAccount, UserRole } from "../types";
 
 const AUDIT_LOG_PAGE_SIZE = 25;
 
@@ -14,7 +14,7 @@ export function useAdminData({
     listUsers: () => Promise<UserAccount[]>;
     listAdminModsets: () => Promise<Modset[]>;
     listDiscordWebhooks: () => Promise<DiscordWebhook[]>;
-    listAuditLogs: (limit?: number, offset?: number) => Promise<AuditLog[]>;
+    listAuditLogs: (limit?: number, offset?: number, filter?: AuditFilter) => Promise<AuditLog[]>;
     createUser: (username: string, password: string, role: UserRole) => Promise<UserAccount>;
     createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
     updateDiscordWebhook: (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
@@ -37,15 +37,23 @@ export function useAdminData({
   const [auditLogs, setAuditLogs] = React.useState<AuditLog[]>([]);
   const [auditLogPage, setAuditLogPage] = React.useState(0);
   const [canPageForwardAuditLogs, setCanPageForwardAuditLogs] = React.useState(false);
+  const [auditFilter, setAuditFilter] = React.useState<AuditFilter>("all");
+  const auditFilterRef = React.useRef<AuditFilter>("all");
 
   const loadUsers = React.useCallback(() => usersLoad.run(() => api.listUsers(), setUsers), [api, usersLoad.run]);
 
   const loadAuditLogs = React.useCallback((page = 0) => auditLoad.run(
-    () => api.listAuditLogs(AUDIT_LOG_PAGE_SIZE + 1, page * AUDIT_LOG_PAGE_SIZE), data => {
+    () => api.listAuditLogs(AUDIT_LOG_PAGE_SIZE + 1, page * AUDIT_LOG_PAGE_SIZE, auditFilterRef.current), data => {
       setAuditLogs(data.slice(0, AUDIT_LOG_PAGE_SIZE));
       setCanPageForwardAuditLogs(data.length > AUDIT_LOG_PAGE_SIZE);
       setAuditLogPage(page);
     }), [api, auditLoad.run]);
+
+  const changeAuditFilter = React.useCallback((filter: AuditFilter) => {
+    auditFilterRef.current = filter;
+    setAuditFilter(filter);
+    loadAuditLogs(0).catch(() => null);
+  }, [loadAuditLogs]);
 
   const loadModsets = React.useCallback(() => modsetsLoad.run(() => api.listAdminModsets(), setModsets), [api, modsetsLoad.run]);
   const loadDiscordWebhooks = React.useCallback(() => webhooksLoad.run(() => api.listDiscordWebhooks(), setDiscordWebhooks), [api, webhooksLoad.run]);
@@ -58,6 +66,8 @@ export function useAdminData({
       setAuditLogs([]);
       setAuditLogPage(0);
       setCanPageForwardAuditLogs(false);
+      auditFilterRef.current = "all";
+      setAuditFilter("all");
       return;
     }
     loadUsers().catch(() => null);
@@ -156,6 +166,8 @@ export function useAdminData({
     discordWebhooks,
     auditLogs,
     auditLogPage,
+    auditFilter,
+    changeAuditFilter,
     canPageForwardAuditLogs,
     loadUsers,
     loadModsets,

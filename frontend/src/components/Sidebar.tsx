@@ -68,14 +68,19 @@ export function Sidebar({
   }, [filterCue]);
   const activeFilterLabel = statusOptions.find(({ value }) => value === statusFilter)?.label;
   const modRowRefs = React.useRef(new Map<string, HTMLButtonElement>());
+  const revealedModId = React.useRef<string | null>(null);
   const deleteBlockedTitle = React.useCallback((mod: Mod) => {
     const names = mod.blocking_dependents.map((dependent) => dependent.name ?? dependent.id).filter(Boolean);
     return names.length > 0 ? `Required by: ${names.join(", ")}` : "Required by another tracked mod";
   }, []);
   React.useEffect(() => {
     if (!selectedModId || showDashboard || showModsetAdmin || showUserAdmin) {
+      revealedModId.current = null;
       return;
     }
+
+    if (revealedModId.current === selectedModId) return;
+    revealedModId.current = null;
 
     const node = modRowRefs.current.get(selectedModId);
     if (!node) {
@@ -83,6 +88,7 @@ export function Sidebar({
     }
 
     node.scrollIntoView({ block: "nearest", inline: "nearest" });
+    revealedModId.current = selectedModId;
   }, [selectedModId, showDashboard, showModsetAdmin, showUserAdmin, mods]);
 
 
@@ -94,7 +100,14 @@ export function Sidebar({
         <button ref={filterToggle} className="icon-button" type="button" aria-label="Show filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={18} /></button>
       </div>
     </div>
-    <label className="mod-search">Search mods<input value={searchQuery} onChange={event => onSearchChange(event.target.value)} placeholder="Name or Workshop ID" /></label>
+    <label className="mod-search">Search mods<input type="search" value={searchQuery} onChange={event => onSearchChange(event.target.value)} placeholder="Name or Workshop ID"
+      onKeyDown={event => {
+        // Escape clears the search first; a second Escape closes the drawer.
+        if (event.key !== "Escape" || !searchQuery) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onSearchChange("");
+      }} /></label>
     {isChildModset && <label className="checkbox-row child-mods-first" title="Show this child modset’s own mods before inherited parent mods. Sort by applies within each group."><input type="checkbox" checked={childModsFirst} onChange={event => onChildModsFirstChange(event.target.checked)} />Child mods first</label>}
     <div className={`browser-filters ${filtersOpen ? "expanded" : ""}`}>
       <div className="filter-row">

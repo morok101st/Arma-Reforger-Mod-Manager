@@ -4,7 +4,7 @@ export function useAsyncAction() {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const run = React.useCallback(async <T,>(action: () => Promise<T>, options?: { rethrow?: boolean; clearError?: boolean }) => {
+  const run = React.useCallback(async <T,>(action: () => Promise<T>, options?: { rethrow?: boolean; clearError?: boolean; reportError?: boolean }) => {
     setLoading(true);
     if (options?.clearError !== false) {
       setError(null);
@@ -13,7 +13,9 @@ export function useAsyncAction() {
       return await action();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error.";
-      setError(message);
+      if (options?.reportError !== false) {
+        setError(message);
+      }
       if (options?.rethrow) {
         throw err;
       }

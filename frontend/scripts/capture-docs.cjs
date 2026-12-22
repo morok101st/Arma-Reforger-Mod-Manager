@@ -86,6 +86,7 @@ const mods = names.map((name, i) => ({
       ['armm-update-desktop.png', '?modset=1', 'Overview', 1440, 'dark'],
       ['armm-update-mobile.png', '?modset=1', 'Overview', 320, 'dark'],
       ['workspace-dark.png', '?modset=1', 'Overview', 1440, 'dark'],
+      ['review-updates-dark.png', '?modset=1', 'Overview', 1440, 'dark'],
       ['mod-detail-dark.png', `?modset=1&mod=${ids[0]}`, names[0], 1440, 'dark'],
       ['modsets-dark.png', '?view=modsets&modset=1', 'Modsets', 1440, 'dark'],
       ['administration-dark.png', '?view=admin&section=users&modset=1', /^Users/, 1440, 'dark'],
@@ -109,6 +110,16 @@ const mods = names.map((name, i) => ({
         await page.locator('.sidebar-release').getByRole('link', { name: 'GitHub' }).waitFor();
       }
       if (showUpdate) await page.getByRole('link', { name: `Update to v${exampleUpdate} available` }).waitFor();
+      if (['workspace-dark.png', 'workspace-light.png', 'review-updates-dark.png'].includes(file)) {
+        const review = page.getByRole('button', { name: 'Review updates', exact: true });
+        await review.waitFor();
+        if (file === 'review-updates-dark.png') {
+          await review.click();
+          const dialog = page.getByRole('dialog', { name: 'Review updates' });
+          await dialog.getByRole('checkbox', { name: /Radio Equipment/ }).uncheck();
+          await dialog.getByRole('button', { name: 'Update 1 mod', exact: true }).waitFor();
+        }
+      }
       if (file === 'sync-access-dark.png') await page.getByText('Community Server', { exact: true }).waitFor();
       if (file === 'administration-dark.png') await page.getByText('demo-editor', { exact: true }).waitFor();
       if (file === 'sync-wizard-dark.png') {

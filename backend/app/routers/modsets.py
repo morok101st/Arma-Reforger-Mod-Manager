@@ -22,7 +22,7 @@ from app.modset_service import (
     update_modset,
     preview_export_order,
 )
-from app.models import User
+from app.models import User, ModSet
 from app.router_helpers import audit_event
 from app.schemas_audit import ModsetActivityRead
 from app.schemas_auth import AuthUserRead
@@ -124,6 +124,9 @@ def api_delete_modset(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_current_user),
 ) -> AuthUserRead:
+    # Keep the name for the audit log; it is gone after the deletion.
+    doomed = db.get(ModSet, modset_id)
+    modset_name = doomed.name if doomed else None
     try:
         delete_modset(db, current_user, modset_id)
     except ModSetNotFoundError as exc:
@@ -139,7 +142,7 @@ def api_delete_modset(
         entity_id=str(modset_id),
         actor=current_user,
         request=request,
-        detail={"active_modset_id": current_user.active_modset_id},
+        detail={"modset_name": modset_name, "active_modset_id": current_user.active_modset_id},
     )
     return auth_user_to_read(current_user)
 

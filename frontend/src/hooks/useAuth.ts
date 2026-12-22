@@ -2,15 +2,21 @@ import React from "react";
 
 import type { AuthConfig, AuthUser } from "../types";
 import { useApiClient } from "./useApiClient";
+import { returnedLoginError } from "../lib/navigation";
 
 export function useAuth(onUnauthorized: () => void) {
   const [authChecked, setAuthChecked] = React.useState(false);
   const [authUser, setAuthUser] = React.useState<AuthUser | null>(null);
   const [authConfig, setAuthConfig] = React.useState<AuthConfig>({ local_login_enabled: true, oidc_enabled: false });
-  const [loginError, setLoginError] = React.useState<string | null>(null);
+  const [loginError, setLoginError] = React.useState<string | null>(returnedLoginError);
+  const [loginNotice, setLoginNotice] = React.useState<string | null>(null);
+  const signedIn = React.useRef(false);
   const [themePreference, setThemePreference] = React.useState<AuthUser["theme_preference"]>("dark");
 
   const resetSession = React.useCallback(() => {
+    // Only a session that was open can have ended; a rejected sign-in also answers 401.
+    if (signedIn.current) setLoginNotice("Your session has ended. Sign in again.");
+    signedIn.current = false;
     setAuthUser(null);
     onUnauthorized();
   }, [onUnauthorized]);
@@ -24,14 +30,16 @@ export function useAuth(onUnauthorized: () => void) {
         setAuthUser(user);
         setAuthChecked(true);
       })
-      .catch((err: Error) => {
-        setLoginError(err.message);
+      .catch(() => {
+        setLoginError("Cannot reach the ARMM server. Reload the page in a moment.");
         setAuthChecked(true);
       });
   }, [api]);
 
   React.useEffect(() => {
     if (authUser) {
+      signedIn.current = true;
+      setLoginNotice(null);
       setThemePreference(authUser.theme_preference);
     }
   }, [authUser]);
@@ -43,6 +51,7 @@ export function useAuth(onUnauthorized: () => void) {
   const login = React.useCallback(
     async (username: string, password: string) => {
       setLoginError(null);
+      setLoginNotice(null);
       const user = await api.login(username, password);
       setAuthUser(user);
       setAuthChecked(true);
@@ -51,7 +60,14 @@ export function useAuth(onUnauthorized: () => void) {
     [api],
   );
 
+  const passwordChanged = React.useCallback(() => {
+    signedIn.current = false;
+    setLoginNotice("Password changed. Sign in with your new password.");
+    setAuthUser(null);
+  }, []);
+
   const logout = React.useCallback(async () => {
+    signedIn.current = false;
     await api.logout().catch(() => null);
     resetSession();
   }, [api, resetSession]);
@@ -63,6 +79,8 @@ export function useAuth(onUnauthorized: () => void) {
     authConfig,
     themePreference,
     loginError,
+    loginNotice,
+    passwordChanged,
     setAuthUser,
     setLoginError,
     setAuthChecked,

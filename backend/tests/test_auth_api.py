@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
 
@@ -9,6 +10,20 @@ from tests.support import ApiTestCase
 
 
 class AuthApiTestCase(ApiTestCase):
+    def test_failed_oidc_callback_returns_to_the_sign_in_page(self) -> None:
+        async def disabled(request, response, db):
+            raise HTTPException(status_code=401, detail="User is disabled")
+
+        async def broken(request, response, db):
+            raise RuntimeError("provider unreachable")
+
+        for callback, code in ((disabled, "disabled"), (broken, "oidc")):
+            with patch("app.routers.auth.handle_oidc_callback", new=callback), TestClient(app_main.app) as client:
+                response = client.get("/auth/oidc/callback?code=abc&state=state", follow_redirects=False)
+                self.assertEqual(response.status_code, 303, response.text)
+                self.assertTrue(response.headers["location"].endswith(f"/?login_error={code}"), response.headers["location"])
+                self.assertNotIn("armm_session", response.headers.get("set-cookie", ""))
+
     def test_auth_login_logout_flow(self) -> None:
         with TestClient(app_main.app) as client:
             login_response = client.post("/auth/login", json={"username": "admin", "password": "very-secure-admin-pass"})

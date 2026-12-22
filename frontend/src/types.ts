@@ -3,7 +3,7 @@ export type ModStatusFilter = "all" | "UP_TO_DATE" | "NOT_INSTALLED" | "UNKNOWN"
 export type SortMode = "name" | "status" | "last_checked" | "updates" | "load_order";
 export type TrackingReason = "manual" | "dependency";
 export type UserRole = "admin" | "user";
-export type AuditFilter = "all" | "auth" | "user" | "mod" | "integration" | "failures";
+export type AuditFilter = "all" | "auth" | "user" | "modset" | "mod" | "integration" | "failures";
 export type ThemePreference = "light" | "dark";
 export type AuthProvider = "local" | "oidc" | "local+oidc";
 

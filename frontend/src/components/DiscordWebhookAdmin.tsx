@@ -2,10 +2,9 @@ import React from "react";
 import { CheckSquare2, MinusSquare, Pencil, Plus, Send, Trash2, TriangleAlert, Webhook } from "lucide-react";
 
 import type { DiscordWebhook, Modset } from "../types";
-import { Dialog, RowActions } from "./common";
+import { Dialog, DialogTabs, MemberChecklist, RowActions } from "./common";
 
 export function DiscordWebhookAdmin({
-  error,
   webhooks,
   modsets,
   loading,
@@ -14,7 +13,6 @@ export function DiscordWebhookAdmin({
   deleteDiscordWebhook,
   testDiscordWebhook,
 }: {
-  error: string | null;
   webhooks: DiscordWebhook[];
   modsets: Modset[];
   loading: boolean;
@@ -37,99 +35,70 @@ export function DiscordWebhookAdmin({
   const [editIsActive, setEditIsActive] = React.useState(true);
   const [editModsetIds, setEditModsetIds] = React.useState<number[]>([]);
   const [deleteWebhookId, setDeleteWebhookId] = React.useState<number | null>(null);
-  const [testSuccessName, setTestSuccessName] = React.useState<string | null>(null);
+  const [testResult, setTestResult] = React.useState<{ name: string; error: string | null } | null>(null);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [tab, setTab] = React.useState<"general" | "modsets">("general");
 
   const editWebhook = webhooks.find((webhook) => webhook.id === editWebhookId) ?? null;
   const deleteWebhook = webhooks.find((webhook) => webhook.id === deleteWebhookId) ?? null;
+
+  const message = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+  const urlValid = (value: string) => value.trim() === "" || /^https:\/\/\S+$/.test(value.trim());
+  const editChanged = editWebhook !== null && (editName.trim() !== editWebhook.name || editWebhookUrl.trim() !== "" || editIsActive !== editWebhook.is_active
+    || editModsetIds.length !== editWebhook.modset_ids.length || editWebhook.modset_ids.some(id => !editModsetIds.includes(id)));
 
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
     const name = createName.trim();
     const webhookUrl = createWebhookUrl.trim();
-    if (!name || !webhookUrl) return;
+    if (!name || !webhookUrl || !urlValid(webhookUrl)) return;
+    setFormError(null);
     await createDiscordWebhook({ name, webhook_url: webhookUrl, is_active: createIsActive, modset_ids: createModsetIds });
-    setTestSuccessName(null);
+    setTestResult(null);
+    closeCreate();
+  }
+
+  function closeCreate() {
     setShowCreateDialog(false);
     setCreateName("");
     setCreateWebhookUrl("");
     setCreateIsActive(true);
-    setCreateModsetIds(modsets.map((modset) => modset.id));
   }
 
   async function handleEdit(event: React.FormEvent) {
     event.preventDefault();
-    if (!editWebhook) return;
+    if (!editWebhook || !editChanged) return;
     const name = editName.trim();
-    if (!name) return;
+    if (!name || !urlValid(editWebhookUrl)) return;
+    setFormError(null);
     await updateDiscordWebhook(editWebhook.id, {
       name,
       webhook_url: editWebhookUrl.trim() ? editWebhookUrl.trim() : undefined,
       is_active: editIsActive,
       modset_ids: editModsetIds,
     });
-    setTestSuccessName(null);
+    setTestResult(null);
     setEditWebhookId(null);
   }
 
-  function toggleModsetSelection(setter: React.Dispatch<React.SetStateAction<number[]>>, selectedIds: number[], modsetId: number) {
-    setter(
-      selectedIds.includes(modsetId)
-        ? selectedIds.filter((id) => id !== modsetId)
-        : [...selectedIds, modsetId],
-    );
-  }
-
   function renderModsetSelection(selectedIds: number[], setSelectedIds: React.Dispatch<React.SetStateAction<number[]>>) {
-    const allSelected = modsets.length > 0 && selectedIds.length === modsets.length;
-    const noneSelected = selectedIds.length === 0;
-    return (
-      <div className="webhook-modset-selection">
-        <div className="webhook-modset-selection-header">
-          <strong>Modset notifications</strong>
-          <div className="webhook-modset-selection-actions">
-            <button
-              className="secondary-button compact"
-              disabled={loading || modsets.length === 0}
-              onClick={() => setSelectedIds(modsets.map((modset) => modset.id))}
-              type="button"
-            >
-              <CheckSquare2 size={16} />
-              All
-            </button>
-            <button
-              className="secondary-button compact"
-              disabled={loading || modsets.length === 0}
-              onClick={() => setSelectedIds([])}
-              type="button"
-            >
-              <MinusSquare size={16} />
-              None
-            </button>
-          </div>
-        </div>
-        <p className="muted">
-          Choose which modsets should trigger Discord alerts. {allSelected ? "All modsets are currently enabled." : noneSelected ? "No modsets are selected." : `${selectedIds.length} modsets selected.`}
-        </p>
-        <div className="webhook-modset-checkboxes">
-          {modsets.map((modset) => {
-            const checked = selectedIds.includes(modset.id);
-            return (
-              <label className="checkbox-row webhook-modset-row" key={modset.id}>
-                <input
-                  checked={checked}
-                  onChange={() => toggleModsetSelection(setSelectedIds, selectedIds, modset.id)}
-                  type="checkbox"
-                />
-                <span className="webhook-modset-label">
-                  <strong>{modset.name}</strong>
-                  {modset.has_group_access && <span className="webhook-modset-group">Group access</span>}
-                </span>
-              </label>
-            );
-          })}
+    return <div className="dialog-form webhook-modset-picker">
+      <div className="webhook-modset-selection-header">
+        <div className="webhook-modset-selection-actions">
+          <button className="secondary-button compact" disabled={loading || modsets.length === 0} onClick={() => setSelectedIds(modsets.map((modset) => modset.id))} type="button">
+            <CheckSquare2 size={16} />
+            All
+          </button>
+          <button className="secondary-button compact" disabled={loading || modsets.length === 0} onClick={() => setSelectedIds([])} type="button">
+            <MinusSquare size={16} />
+            None
+          </button>
         </div>
       </div>
-    );
+      <MemberChecklist hideLegend legend="Modsets" searchLabel="Find a modset" placeholder="Modset name" empty="No modsets available."
+        items={modsets.map(modset => ({ id: modset.id, name: modset.name, badge: modset.has_group_access ? "Group access" : undefined }))}
+        selected={selectedIds} disabled={loading} onChange={setSelectedIds} />
+    </div>;
   }
 
   return (
@@ -142,8 +111,10 @@ export function DiscordWebhookAdmin({
             disabled={loading}
             onClick={() => {
               setCreateModsetIds(modsets.map(modset => modset.id));
+              setFormError(null);
+              setTab("general");
               setShowCreateDialog(true);
-              setTestSuccessName(null);
+              setTestResult(null);
             }}
             type="button"
           >
@@ -172,6 +143,7 @@ export function DiscordWebhookAdmin({
                           ? `All ${modsets.length} modsets`
                           : `${webhook.modset_ids.length} modsets`}
                     </span>
+                    {webhook.is_active && webhook.modset_ids.length === 0 && <span className="resource-info-badge audit-badge failure">Sends no alerts</span>}
                   </div>
                 </div>
               </td>
@@ -180,11 +152,13 @@ export function DiscordWebhookAdmin({
                 <button
                   disabled={loading}
                   onClick={() => {
-                    setTestSuccessName(null);
+                    setTestResult(null);
                     setEditName(webhook.name);
                     setEditWebhookUrl("");
                     setEditIsActive(webhook.is_active);
                     setEditModsetIds([...webhook.modset_ids]);
+                    setFormError(null);
+                    setTab("modsets");
                     setEditWebhookId(webhook.id);
                   }}
                   type="button"
@@ -195,9 +169,10 @@ export function DiscordWebhookAdmin({
                 <button
                   disabled={loading}
                   onClick={() => {
+                    setTestResult(null);
                     testDiscordWebhook(webhook.id)
-                      .then(() => setTestSuccessName(webhook.name))
-                      .catch(() => null);
+                      .then(() => setTestResult({ name: webhook.name, error: null }))
+                      .catch(error => setTestResult({ name: webhook.name, error: message(error, "Discord webhook test failed.") }));
                   }}
                   type="button"
                 >
@@ -208,7 +183,8 @@ export function DiscordWebhookAdmin({
                   className="modset-delete-action"
                   disabled={loading}
                   onClick={() => {
-                    setTestSuccessName(null);
+                    setTestResult(null);
+                    setFormError(null);
                     setDeleteWebhookId(webhook.id);
                   }}
                   type="button"
@@ -223,41 +199,44 @@ export function DiscordWebhookAdmin({
         </table>}
         {webhooks.length === 0 && <p className="muted">No Discord webhooks configured yet.</p>}
 
-        {testSuccessName && (
-          <div className="status-band save-band">
+        {testResult && (testResult.error
+          ? <p className="error-box" role="alert">{testResult.name}: {testResult.error}</p>
+          : <div className="status-band save-band" role="status">
             <Webhook className="save-band-icon" size={20} />
             <strong>Test sent</strong>
-            <span>Webhook test message delivered to {testSuccessName}.</span>
-          </div>
-        )}
+            <span>Webhook test message delivered to {testResult.name}.</span>
+          </div>)}
       </section>
 
       {showCreateDialog && (
-        <Dialog title="Add Discord webhook" initialFocusRef={createNameRef} onClose={() => setShowCreateDialog(false)}>
-          <form className="dialog-form" onSubmit={event => { handleCreate(event).catch(() => null); }}>
-            {error && <p className="error-box" role="alert">{error}</p>}
-            <label>
-              Name
-              <input ref={createNameRef} value={createName} onChange={(event) => setCreateName(event.target.value)} placeholder="Discord alerts" />
-            </label>
-            <label>
-              Webhook URL
-              <input
-                value={createWebhookUrl}
-                onChange={(event) => setCreateWebhookUrl(event.target.value)}
-                placeholder="https://discord.com/api/webhooks/..."
-              />
-            </label>
-            <label className="checkbox-row">
-              <input checked={createIsActive} onChange={(event) => setCreateIsActive(event.target.checked)} type="checkbox" />
-              Active
-            </label>
-            {renderModsetSelection(createModsetIds, setCreateModsetIds)}
+        <Dialog title="Add Discord webhook" initialFocusRef={createNameRef} onClose={closeCreate}>
+          <form className="dialog-form" onSubmit={event => { handleCreate(event).catch(error => setFormError(message(error, "Could not add webhook."))); }}>
+            {formError && <p className="error-box" role="alert">{formError}</p>}
+            <DialogTabs stableHeight label="Webhook settings" active={tab} onChange={setTab} tabs={[
+              { key: "general", label: "General", content: <div className="dialog-form">
+                <label>
+                  Name
+                  <input ref={createNameRef} maxLength={120} value={createName} onChange={(event) => setCreateName(event.target.value)} placeholder="Discord alerts" />
+                </label>
+                <div className="field-with-hint">
+                  <label>
+                    Webhook URL
+                    <input value={createWebhookUrl} maxLength={1024} onChange={(event) => setCreateWebhookUrl(event.target.value)} placeholder="https://discord.com/api/webhooks/..." aria-describedby="new-webhook-url-hint" aria-invalid={!urlValid(createWebhookUrl)} />
+                  </label>
+                  <small className="muted" id="new-webhook-url-hint">Must start with https://</small>
+                </div>
+                <label className="checkbox-row">
+                  <input checked={createIsActive} onChange={(event) => setCreateIsActive(event.target.checked)} type="checkbox" />
+                  Active
+                </label>
+              </div> },
+              { key: "modsets", label: `Modsets (${createModsetIds.length})`, content: renderModsetSelection(createModsetIds, setCreateModsetIds) },
+            ]} />
             <div className="dialog-actions">
-              <button className="secondary-button compact" onClick={() => setShowCreateDialog(false)} type="button">
+              <button className="secondary-button compact" onClick={closeCreate} type="button">
                 Cancel
               </button>
-              <button className="primary-button compact" disabled={loading || !createName.trim() || !createWebhookUrl.trim()}>
+              <button className="primary-button compact" disabled={loading || !createName.trim() || !createWebhookUrl.trim() || !urlValid(createWebhookUrl)}>
                 Add
               </button>
             </div>
@@ -266,36 +245,34 @@ export function DiscordWebhookAdmin({
       )}
 
       {editWebhook && (
-        <Dialog title={`Edit webhook ${editWebhook.name}`} initialFocusRef={editNameRef} onClose={() => setEditWebhookId(null)}>
-          <form className="dialog-form" onSubmit={event => { handleEdit(event).catch(() => null); }}>
-            {error && <p className="error-box" role="alert">{error}</p>}
-            <label>
-              Name
-              <input ref={editNameRef} value={editName} onChange={(event) => setEditName(event.target.value)} />
-            </label>
-            <label>
-              <span id="discord-webhook-url-label">Webhook URL</span>
-              <input
-                value={editWebhookUrl}
-                aria-labelledby="discord-webhook-url-label"
-                onChange={(event) => setEditWebhookUrl(event.target.value)}
-                placeholder="Leave empty to keep current"
-                aria-describedby="discord-current-webhook-url"
-              />
-              <small className="muted webhook-current-url" id="discord-current-webhook-url">
-                Current URL: {editWebhook.masked_webhook_url}
-              </small>
-            </label>
-            <label className="checkbox-row">
-              <input checked={editIsActive} onChange={(event) => setEditIsActive(event.target.checked)} type="checkbox" />
-              Active
-            </label>
-            {renderModsetSelection(editModsetIds, setEditModsetIds)}
+        <Dialog title={`Edit webhook ${editWebhook.name}`} onClose={() => setEditWebhookId(null)}>
+          <form className="dialog-form" onSubmit={event => { handleEdit(event).catch(error => setFormError(message(error, "Could not save webhook."))); }}>
+            {formError && <p className="error-box" role="alert">{formError}</p>}
+            <DialogTabs stableHeight focusActive label="Webhook settings" active={tab} onChange={setTab} tabs={[
+              { key: "general", label: "General", content: <div className="dialog-form">
+                <label>
+                  Name
+                  <input maxLength={120} value={editName} onChange={(event) => setEditName(event.target.value)} />
+                </label>
+                <div className="field-with-hint">
+                  <label>
+                    Webhook URL
+                    <input value={editWebhookUrl} maxLength={1024} onChange={(event) => setEditWebhookUrl(event.target.value)} aria-describedby="edit-webhook-url-hint" aria-invalid={!urlValid(editWebhookUrl)} />
+                  </label>
+                  <small className="muted webhook-current-url" id="edit-webhook-url-hint">Leave empty to keep {editWebhook.masked_webhook_url}. A new URL must start with https://</small>
+                </div>
+                <label className="checkbox-row">
+                  <input checked={editIsActive} onChange={(event) => setEditIsActive(event.target.checked)} type="checkbox" />
+                  Active
+                </label>
+              </div> },
+              { key: "modsets", label: `Modsets (${editModsetIds.length})`, content: renderModsetSelection(editModsetIds, setEditModsetIds) },
+            ]} />
             <div className="dialog-actions">
               <button className="secondary-button compact" onClick={() => setEditWebhookId(null)} type="button">
                 Cancel
               </button>
-              <button className="primary-button compact" disabled={loading || !editName.trim()}>
+              <button className="primary-button compact" disabled={loading || !editName.trim() || !urlValid(editWebhookUrl) || !editChanged}>
                 Save
               </button>
             </div>
@@ -306,7 +283,6 @@ export function DiscordWebhookAdmin({
       {deleteWebhook && (
         <Dialog title={`Delete webhook ${deleteWebhook.name}`} onClose={() => setDeleteWebhookId(null)}>
           <div className="dialog-form">
-            {error && <p className="error-box" role="alert">{error}</p>}
             <div className="danger-callout">
               <TriangleAlert className="status-icon warn" size={20} />
               <div>
@@ -317,6 +293,7 @@ export function DiscordWebhookAdmin({
             <p className="muted">
               Delete <strong>{deleteWebhook.name}</strong> permanently?
             </p>
+            {formError && <p className="error-box" role="alert">{formError}</p>}
             <div className="dialog-actions">
               <button className="secondary-button compact" data-dialog-initial-focus onClick={() => setDeleteWebhookId(null)} type="button">
                 Cancel
@@ -325,9 +302,10 @@ export function DiscordWebhookAdmin({
                 className="secondary-button compact danger-button"
                 disabled={loading}
                 onClick={() => {
+                  setFormError(null);
                   deleteDiscordWebhook(deleteWebhook.id)
                     .then(() => setDeleteWebhookId(null))
-                    .catch(() => null);
+                    .catch(error => setFormError(message(error, "Could not delete webhook.")));
                 }}
                 type="button"
               >

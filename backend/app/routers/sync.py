@@ -20,7 +20,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.models import ModSet, ModsetSyncAccess, User
 from app.modset_permissions import require_modset_permission
-from app.modset_service import export_modset
+from app.modset_service import export_entries
 from app.router_helpers import audit_event
 from app.base_modsets import lock_inheritance_graph
 from app.sync_crypto import encrypt_sync_key, decrypt_sync_key
@@ -50,22 +50,16 @@ def _digest(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-def _creator(db: Session, access: ModsetSyncAccess) -> User | None:
-    user = db.get(User, access.creator_user_id) if access.creator_user_id else None
-    modset = db.get(ModSet, access.modset_id)
-    if not user or not user.is_active or user.role != "admin" or not modset or modset.base_modset_id != access.parent_id_at_creation:
-        return None
-    try:
-        require_modset_permission(db, user, modset.id, "manage")
-    except HTTPException:
-        return None
-    return user
+def _blocked_reason(access: ModsetSyncAccess) -> str | None:
+    """A key belongs to its modset: neither the issuing account nor later modset changes block it."""
+    return "renewal_required" if access.requires_renewal else None
 
 
 def _status(db: Session, access: ModsetSyncAccess | None) -> dict:
-    can_enable = bool(access and _creator(db, access))
+    blocked_reason = _blocked_reason(access) if access else None
+    can_enable = bool(access and not blocked_reason)
     usable = bool(access and access.is_active and can_enable)
-    return {"enabled": bool(access and access.is_active), "usable": usable, "can_enable": can_enable,
+    return {"enabled": bool(access and access.is_active), "usable": usable, "can_enable": can_enable, "blocked_reason": blocked_reason,
             "created_at": access.created_at.isoformat() if access else None,
             "last_used_at": access.last_used_at.isoformat() if access and access.last_used_at else None,
             "base_url": (get_settings().armm_public_url or "").rstrip("/"),
@@ -93,6 +87,7 @@ def sync_overview(db: Session = Depends(get_db), user: User = Depends(require_ad
                      "parent_modset_id": modset.base_modset_id,
                      "parent_modset_name": parent.name if parent else None,
                      "created_by": creator.username if creator else None,
+                     "created_by_user_id": access.creator_user_id,
                      **_status(db, access)})
     return JSONResponse(rows, headers=NO_CACHE)
 
@@ -119,20 +114,21 @@ def create_sync_access(modset_id: int, request: Request, db: Session = Depends(g
     access.encrypted_key = encrypt_sync_key(key)
     access.is_active = True
     access.parent_id_at_creation = modset.base_modset_id
+    access.requires_renewal = False
     access.created_at = datetime.now(timezone.utc)
     access.last_used_at = None
-    audit_event(db, action="sync_access_created", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+    audit_event(db, action="sync_access_created", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse({**_status(db, access), "access_key": key}, headers=NO_CACHE)
 
 
 @router.delete("/modsets/{modset_id}/sync-access")
 def disable_sync_access(modset_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(require_admin_user)):
     lock_inheritance_graph(db)
-    require_modset_permission(db, user, modset_id, "manage")
+    modset = require_modset_permission(db, user, modset_id, "manage")
     access = db.get(ModsetSyncAccess, modset_id)
     if access:
         access.is_active = False
-    audit_event(db, action="sync_access_disabled", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+    audit_event(db, action="sync_access_disabled", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), headers=NO_CACHE)
 
 
@@ -218,7 +214,7 @@ def create_configured_sync(payload: SyncCreate, request: Request, db: Session = 
         parent_id_at_creation=modset.base_modset_id, created_at=datetime.now(timezone.utc),
         configuration=payload.model_dump(exclude={"modset_id"}, exclude_none=True))
     db.add(access)
-    audit_event(db, action="sync_access_created", entity_type="modset", entity_id=str(modset.id), actor=user, request=request)
+    audit_event(db, action="sync_access_created", entity_type="modset", entity_id=str(modset.id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), status_code=201, headers=NO_CACHE)
 
 
@@ -241,6 +237,7 @@ def _rotate_key(access: ModsetSyncAccess, modset: ModSet, user: User) -> None:
     access.encrypted_key = encrypt_sync_key(key)
     access.creator_user_id = user.id
     access.parent_id_at_creation = modset.base_modset_id
+    access.requires_renewal = False
     access.created_at = datetime.now(timezone.utc)
     access.last_used_at = None
 
@@ -248,15 +245,15 @@ def _rotate_key(access: ModsetSyncAccess, modset: ModSet, user: User) -> None:
 @router.post("/admin/sync-access/{modset_id}/enable")
 def enable_configured_sync(modset_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(require_admin_user)):
     lock_inheritance_graph(db)
-    require_modset_permission(db, user, modset_id, "manage")
+    modset = require_modset_permission(db, user, modset_id, "manage")
     access = db.get(ModsetSyncAccess, modset_id)
     if access is None:
         raise HTTPException(404, "Sync access not found.")
-    if not _creator(db, access):
+    if _blocked_reason(access):
         raise HTTPException(409, "Renew the sync key before enabling this access.")
     if not access.is_active:
         access.is_active = True
-        audit_event(db, action="sync_access_enabled", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+        audit_event(db, action="sync_access_enabled", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), headers=NO_CACHE)
 
 
@@ -268,7 +265,7 @@ def renew_configured_sync_key(modset_id: int, request: Request, db: Session = De
     if access is None:
         raise HTTPException(404, "Sync access not found.")
     _rotate_key(access, modset, user)
-    audit_event(db, action="sync_access_key_renewed", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+    audit_event(db, action="sync_access_key_renewed", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), headers=NO_CACHE)
 
 
@@ -292,7 +289,7 @@ def update_configured_sync(modset_id: int, payload: SyncUpdate, request: Request
         if not hmac.compare_digest(access.key_hash, _digest(key)):
             raise HTTPException(409, "The stored key cannot be recovered. Replace it explicitly.")
     access.configuration = payload.model_dump(exclude={"accessKey", "replaceKey"}, exclude_none=True)
-    audit_event(db, action="sync_access_updated", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+    audit_event(db, action="sync_access_updated", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), headers=NO_CACHE)
 
 
@@ -300,7 +297,7 @@ def update_configured_sync(modset_id: int, payload: SyncUpdate, request: Request
 def download_configured_sync(modset_id: int, db: Session = Depends(get_db), user: User = Depends(require_admin_user)):
     require_modset_permission(db, user, modset_id, "manage")
     access = db.get(ModsetSyncAccess, modset_id)
-    if not access or not access.is_active or not _creator(db, access) or not access.configuration:
+    if not access or not access.is_active or _blocked_reason(access) or not access.configuration:
         raise HTTPException(409, "Complete setup and enable sync access before downloading.", headers=NO_CACHE)
     key = decrypt_sync_key(access.encrypted_key)
     if not key or not hmac.compare_digest(access.key_hash, _digest(key)):
@@ -312,7 +309,7 @@ def download_configured_sync(modset_id: int, db: Session = Depends(get_db), user
 def sync_configuration(modset_id: int, payload: SyncConfiguration, db: Session = Depends(get_db), user: User = Depends(require_admin_user)):
     require_modset_permission(db, user, modset_id, "manage")
     access = db.get(ModsetSyncAccess, modset_id)
-    if not access or not access.is_active or not _creator(db, access) or not hmac.compare_digest(access.key_hash, _digest(payload.accessKey)):
+    if not access or not access.is_active or _blocked_reason(access) or not hmac.compare_digest(access.key_hash, _digest(payload.accessKey)):
         raise HTTPException(409, "Enter the current active key or replace the key first.", headers=NO_CACHE)
     return _import_file(modset_id, payload.model_dump(exclude={"accessKey"}, exclude_none=True), payload.accessKey)
 
@@ -325,10 +322,9 @@ def sync_export(modset_id: int, request: Request, authorization: str | None = He
         _rate_limit("ip:" + (request.client.host if request.client else "unknown"), 120)
         raise HTTPException(401, "Invalid sync access.", headers={**NO_CACHE, "WWW-Authenticate": "Bearer"})
     _rate_limit(f"modset:{modset_id}", 600)
-    creator = _creator(db, access)
-    if creator is None:
+    if _blocked_reason(access):
         raise HTTPException(403, "Sync access is unavailable. Ask an administrator to renew sync access.", headers=NO_CACHE)
-    rows = export_modset(db, creator, modset_id)
+    rows = export_entries(db, modset_id)
     access.last_used_at = datetime.now(timezone.utc)
     db.commit()
     return JSONResponse([row.model_dump() for row in rows], headers=NO_CACHE)

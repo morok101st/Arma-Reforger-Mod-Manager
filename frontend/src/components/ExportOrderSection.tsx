@@ -8,13 +8,11 @@ export function ExportOrderSection({
   activeModsetName,
   mods,
   loading,
-  error,
   updateExportOrder,
 }: {
   activeModsetName: string;
   mods: Mod[];
   loading: boolean;
-  error: string | null;
   updateExportOrder: (modIds: string[]) => Promise<void>;
 }) {
   const followsParent = mods.some(mod => mod.order_mode === "parent");
@@ -22,6 +20,8 @@ export function ExportOrderSection({
   const [draggedMod, setDraggedMod] = React.useState<{ id: string; mods: Mod[] } | null>(null);
   const [dropTarget, setDropTarget] = React.useState<{ id: string; after: boolean } | null>(null);
   const [isExpanded, setIsExpanded] = React.useState(false);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+  const [search, setSearch] = React.useState("");
   const highlightTimerRef = React.useRef<number | null>(null);
   const contentId = React.useId();
   const tableRef = React.useRef<HTMLDivElement>(null);
@@ -37,8 +37,16 @@ export function ExportOrderSection({
     [mods],
   );
 
+  const searchable = exportOrderMods.length > 8;
+  const query = searchable ? search.trim().toLocaleLowerCase() : "";
+  const visibleMods = exportOrderMods
+    .map((mod, index) => ({ mod, index }))
+    .filter(({ mod }) => !query || `${mod.name ?? ""} ${mod.id}`.toLocaleLowerCase().includes(query));
+
   React.useEffect(() => {
     setHighlight(null);
+    setSaveError(null);
+    setSearch("");
   }, [activeModsetName]);
 
   React.useEffect(() => {
@@ -46,6 +54,34 @@ export function ExportOrderSection({
       if (highlightTimerRef.current !== null) window.clearTimeout(highlightTimerRef.current);
     };
   }, []);
+
+  // The list scrolls inside a fixed height, so a drag near or past its edge has to move it along.
+  const dragging = draggedMod !== null;
+  React.useEffect(() => {
+    const table = tableRef.current;
+    if (!dragging || !table) return;
+    const zone = 56;
+    let pointerY: number | null = null;
+    let frame = 0;
+    const track = (event: DragEvent) => { pointerY = event.clientY; };
+    const step = () => {
+      if (pointerY !== null) {
+        const rect = table.getBoundingClientRect();
+        const header = table.querySelector<HTMLElement>(".export-order-header")?.offsetHeight ?? 0;
+        const above = Math.max(rect.top + header, 0) + zone - pointerY;
+        const below = pointerY - (Math.min(rect.bottom, window.innerHeight) - zone);
+        if (above > 0) table.scrollTop -= Math.min(24, Math.ceil(above / 4));
+        else if (below > 0) table.scrollTop += Math.min(24, Math.ceil(below / 4));
+      }
+      frame = window.requestAnimationFrame(step);
+    };
+    document.addEventListener("dragover", track);
+    frame = window.requestAnimationFrame(step);
+    return () => {
+      document.removeEventListener("dragover", track);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [dragging]);
 
   React.useLayoutEffect(() => {
     const move = pendingMove.current;
@@ -103,7 +139,7 @@ export function ExportOrderSection({
     }
     const move = pendingMove.current;
     try {
-      await updateExportOrder(reordered.map(mod => mod.id));
+      await save(reordered.map(mod => mod.id));
     } catch (error) {
       if (pendingMove.current === move) pendingMove.current = null;
       throw error;
@@ -115,6 +151,16 @@ export function ExportOrderSection({
       setHighlight(null);
       highlightTimerRef.current = null;
     }, 1000);
+  }
+
+  async function save(modIds: string[]) {
+    setSaveError(null);
+    try {
+      await updateExportOrder(modIds);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not save the export order.");
+      throw error;
+    }
   }
 
   function clearDrag() {
@@ -134,7 +180,7 @@ export function ExportOrderSection({
 
   async function placeLocalModsAtEnd() {
     if (exportOrderMods.length === 0) return;
-    await updateExportOrder([
+    await save([
       ...exportOrderMods.filter(mod => mod.parent_modset_id),
       ...exportOrderMods.filter(mod => !mod.parent_modset_id),
     ].map(mod => mod.id));
@@ -171,17 +217,21 @@ export function ExportOrderSection({
 
       {isExpanded && (
         <div className="export-order-content" id={contentId}>
-          {followsParent && <p className="muted">Inherited mods follow the parent modset’s export order. Move your local mods between the inherited entries. If a parent mod is removed, local mods stay before the next remaining parent mod.</p>}
-          {error && (
-            <div className="status-band update_available">
+          <p className="muted export-order-hint">{followsParent ? "Only local mods can be moved. " : ""}Changes save automatically.</p>
+          {saveError && (
+            <div className="status-band update_available" role="alert">
               <TriangleAlert className="status-icon warn" size={20} />
               <strong>Action failed</strong>
-              <span>{error}</span>
+              <span>{saveError}</span>
             </div>
           )}
 
+          {searchable && <label className="export-order-search">Find a mod
+            <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name or Workshop ID" />
+          </label>}
+
           {exportOrderMods.length > 0 ? (
-            <div ref={tableRef} className="export-order-table" role="table" aria-label={`Export order for ${activeModsetName}`}
+            <div ref={tableRef} className={`export-order-table${searchable ? " searchable" : ""}`} role="table" aria-label={`Export order for ${activeModsetName}`}
               onDragLeave={event => {
                 if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null);
               }}>
@@ -192,7 +242,8 @@ export function ExportOrderSection({
             <span role="columnheader">Mod ID</span>
             <span role="columnheader">Installed version</span>
           </div>
-          {exportOrderMods.map((mod, index) => (
+          {visibleMods.length === 0 && <p className="muted export-order-empty">No matches.</p>}
+          {visibleMods.map(({ mod, index }) => (
             <div
               className={`export-order-row ${highlight?.id === mod.id ? "highlighted" : ""}`}
               role="row"
@@ -223,7 +274,7 @@ export function ExportOrderSection({
               <span className="export-order-position" role="cell" aria-label={`Export position ${index + 1} for ${mod.name ?? mod.id}`}>
                 <span
                   className="export-order-grip"
-                  draggable={!loading && exportOrderMods.length > 1 && !(followsParent && mod.parent_modset_id)}
+                  draggable={!loading && !query && exportOrderMods.length > 1 && !(followsParent && mod.parent_modset_id)}
                   onDragStart={event => {
                     event.dataTransfer.effectAllowed = "move";
                     event.dataTransfer.setData("application/x-armm-export-order", mod.id);
@@ -233,7 +284,7 @@ export function ExportOrderSection({
                   }}
                   onDragEnd={clearDrag}
                   aria-hidden="true"
-                  title="Drag to reorder"
+                  title={query ? "Clear the search to drag" : "Drag to reorder"}
                 ><GripVertical size={18} /></span>
                 {index + 1}
               </span>
@@ -291,7 +342,6 @@ export function ExportOrderSection({
           ) : (
             <p className="muted">No mods with an installed version are included in the export for this modset.</p>
           )}
-          <p className="muted export-order-hint">{followsParent ? "Inherited positions are managed in the parent modset. Your local placements are saved automatically." : "Move mods to arrange the server export. Changes are saved automatically."}</p>
         </div>
       )}
     </section>

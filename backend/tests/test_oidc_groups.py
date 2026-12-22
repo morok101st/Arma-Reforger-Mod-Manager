@@ -45,7 +45,9 @@ class OidcGroupTestCase(ApiTestCase):
             patch("app.oidc._validate_id_token", new=AsyncMock(return_value=claims)),
             TestClient(app_main.app) as client,
         ):
-            self.assertEqual(client.get(callback, follow_redirects=False).status_code, 502)
+            rejected = client.get(callback, follow_redirects=False)
+            self.assertEqual(rejected.status_code, 303)
+            self.assertTrue(rejected.headers["location"].endswith("/?login_error=oidc"))
             with self.SessionLocal() as db:
                 self.assertIsNone(db.scalar(select(User).where(User.username == "oidc-member")))
 

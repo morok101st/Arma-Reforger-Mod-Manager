@@ -6,6 +6,22 @@ export type AppRoute = {
   invalid: boolean;
 };
 
+// A failed OIDC login returns with a code. Read it once and drop it before the route is read.
+const signInErrors: Record<string, string> = {
+  oidc: "Sign-in with OIDC failed. Try again or ask an administrator.",
+  disabled: "This account is disabled. Ask an administrator.",
+};
+function takeLoginError(): string | null {
+  if (typeof window === "undefined" || !window.location?.search) return null;
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get("login_error");
+  if (code === null) return null;
+  url.searchParams.delete("login_error");
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  return signInErrors[code] ?? signInErrors.oidc;
+}
+export const returnedLoginError = takeLoginError();
+
 export function readRoute(search: string): AppRoute {
   const params = new URLSearchParams(search);
   const view = params.get("view") ?? "workspace";

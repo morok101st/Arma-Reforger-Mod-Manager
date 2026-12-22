@@ -29,6 +29,16 @@ The asynchronous POST returns 202 and the new or existing active job. Poll GET, 
 
 `POST /api/refresh?modset_id=42` is a separate synchronous bulk check of the authorized modset. Bulk/scheduled checks and metadata work after edits do not use the individual manual-job deduplication path. No manual check sends Discord update alerts. See [job lifecycle and upgrade](manual-refresh-upgrade.md).
 
+## Selected version updates
+
+**Development endpoint.** Send `POST /api/modsets/{modset_id}/version-updates` with write access to the modset and a JSON array containing only the selected mods:
+
+```json
+[{"id":"DE00000000000001","current_version":"1.4.0","latest_version":"1.5.0"}]
+```
+
+Use the installed and latest known versions from `GET /api/mods?modset_id=42`. The update requires each selected mod to be installed in this modset, editable there, and eligible for an upgrade. Success returns `{"updated":1}`. If any selection is stale or no longer eligible, the request returns 409 and applies none of the updates. Reload the mod list and review the selection before retrying.
+
 ## User administration
 
 Administrator `PATCH /api/users/{user_id}` accepts optional changed fields:

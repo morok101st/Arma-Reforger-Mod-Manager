@@ -68,7 +68,7 @@ def save_group(db: Session, group: Group, payload: GroupWrite) -> GroupRead:
 @router.post("/admin/groups", response_model=GroupRead, status_code=201)
 def create_group(payload: GroupWrite, request: Request, db: Session = Depends(get_db), actor: User = Depends(require_admin_user)):
     result = save_group(db, Group(name=payload.name), payload)
-    audit_event(db, action="group_created", entity_type="user", entity_id=str(result.id), actor=actor, request=request,
+    audit_event(db, action="group_created", entity_type="group", entity_id=str(result.id), actor=actor, request=request,
                 detail={"name": result.name, "user_ids": result.user_ids})
     return result
 
@@ -79,7 +79,7 @@ def update_group(group_id: int, payload: GroupWrite, request: Request, db: Sessi
     if not group:
         raise HTTPException(status_code=404, detail="Group not found")
     result = save_group(db, group, payload)
-    audit_event(db, action="group_updated", entity_type="user", entity_id=str(group_id), actor=actor, request=request,
+    audit_event(db, action="group_updated", entity_type="group", entity_id=str(group_id), actor=actor, request=request,
                 detail={"name": result.name, "user_ids": result.user_ids})
     return result
 
@@ -92,7 +92,7 @@ def delete_group(group_id: int, request: Request, db: Session = Depends(get_db),
     name = group.name
     db.delete(group)
     db.commit()
-    audit_event(db, action="group_deleted", entity_type="user", entity_id=str(group_id), actor=actor, request=request, detail={"name": name})
+    audit_event(db, action="group_deleted", entity_type="group", entity_id=str(group_id), actor=actor, request=request, detail={"name": name})
 
 
 @router.put("/admin/users/{user_id}/groups", status_code=204)
