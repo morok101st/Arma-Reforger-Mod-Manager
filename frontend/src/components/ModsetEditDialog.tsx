@@ -4,11 +4,10 @@ import { ResourceStatus } from "./ResourceStatus";
 
 import type { createApiClient } from "../lib/api";
 import type { GroupPermission, GroupSummary, Modset } from "../types";
-import { CustomSelect, Dialog, ParentAccessNotice } from "./common";
+import { CustomSelect, Dialog, DialogTabs, ParentAccessNotice } from "./common";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 
 const parentSteps = ["Edit", "Review changes"];
-const editTabs = [{ key: "access", label: "Group access" }, { key: "parent", label: "Parent & order" }] as const;
 const permissionLabels = { none: "No access", read: "Read", write: "Write" };
 
 function permissionKey(entries: GroupPermission[]) {
@@ -24,8 +23,7 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
 }) {
   const nameRef = React.useRef<HTMLInputElement>(null);
   const [step, setStep] = React.useState(0);
-  const [tab, setTab] = React.useState<(typeof editTabs)[number]["key"]>("access");
-  const tabsId = React.useId();
+  const [tab, setTab] = React.useState<"access" | "parent">("access");
   const stepHeading = React.useRef<HTMLHeadingElement>(null);
   React.useEffect(() => { stepHeading.current?.focus(); }, [step]);
   const [groupSearch, setGroupSearch] = React.useState("");
@@ -120,21 +118,8 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
             <label>Name<input ref={nameRef} value={name} maxLength={120} onChange={event => setName(event.target.value)} disabled={action.loading} /></label>
             {modset.can_manage_access && <>
               <ResourceStatus state={groupsLoad} label="groups" />
-              <div className="dialog-tabs" role="tablist" aria-label="Modset settings">
-                {editTabs.map(({ key, label }, index) => <button key={key} type="button" role="tab" id={`${tabsId}-${key}-tab`} aria-controls={`${tabsId}-${key}-panel`}
-                  aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
-                  onKeyDown={event => {
-                    const last = editTabs.length - 1;
-                    const next = event.key === "ArrowRight" ? (index === last ? 0 : index + 1)
-                      : event.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
-                      : event.key === "Home" ? 0 : event.key === "End" ? last : null;
-                    if (next === null) return;
-                    event.preventDefault();
-                    setTab(editTabs[next].key);
-                    (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
-                  }}>{label}</button>)}
-              </div>
-              <div role="tabpanel" id={`${tabsId}-access-panel`} aria-labelledby={`${tabsId}-access-tab`} hidden={tab !== "access"}>
+              <DialogTabs label="Modset settings" active={tab} onChange={setTab} tabs={[
+                { key: "access", label: "Group access", content:
               <fieldset className="modset-tab-fields" aria-label="Group access" disabled={action.loading}>
               <p className="muted">Read: view, copy and export. Write: also edit mods and export order.</p>
               <p className="muted">Owners and administrators always retain full access.</p>
@@ -150,10 +135,9 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
                 {!groups.some(group => group.name.toLocaleLowerCase().includes(groupSearch.trim().toLocaleLowerCase())) && <p className="muted">No matching groups. Try a different name.</p>}
               </div>}
               {loaded && groupsReady && !groups.length && <p className="muted">No groups available. Ask an administrator to create a group.</p>}
-              </fieldset>
-              </div>
-              <div role="tabpanel" id={`${tabsId}-parent-panel`} aria-labelledby={`${tabsId}-parent-tab`} hidden={tab !== "parent"}>
-              {modset.child_modsets_count ? <div className="modset-tab-fields">
+              </fieldset> },
+                { key: "parent", label: "Parent & order", content:
+              modset.child_modsets_count ? <div className="modset-tab-fields">
                 <p><strong>Parent of {modset.child_modsets_count} {modset.child_modsets_count === 1 ? "child modset" : "child modsets"}</strong></p>
                 {childNames.length > 0 && <ul>{childNames.map(set => <li key={set.id}>{set.name}</li>)}</ul>}
                 <p className="muted">A parent modset cannot have a parent itself.</p>
@@ -165,8 +149,8 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
                 <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={action.loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order"},{value:"independent",label:"Independent order"}]} /></label>
                 <p className="muted">{orderMode === "parent" ? "Parent mods keep their relative order. Move local mods between them; later parent changes are merged automatically." : "All export positions stay local. Later parent order changes do not move your mods."}</p>
               </>}
-              </fieldset>}
-              </div>
+              </fieldset> },
+              ]} />
             </>}
           </div>
         </div>

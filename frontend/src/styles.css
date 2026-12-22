@@ -296,7 +296,6 @@ h3,
 :root[data-theme="dark"] .icon-button.logout-button,
 :root[data-theme="dark"] .secondary-button.danger-button,
 :root[data-theme="dark"] .danger-callout,
-:root[data-theme="dark"] .inline-danger-confirmation,
 :root[data-theme="dark"] .audit-badge.failure,
 :root[data-theme="dark"] .error-box {
   background: #311616;
@@ -751,14 +750,6 @@ button:disabled {
   display: flex;
   gap: 8px;
   justify-self: end;
-}
-
-.inline-danger-confirmation {
-  background: #fff7f5;
-  border: 1px solid #efc3bc;
-  border-radius: var(--shape-corner-sm);
-  margin-top: 4px;
-  padding: 12px;
 }
 
 .user-row strong,
@@ -1920,8 +1911,6 @@ button:focus-visible,
   padding: 0;
   border: 0;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  max-height: 18rem;
-  overflow: auto;
 }
 .group-options legend {
   padding: 0 0 8px;
@@ -1929,8 +1918,12 @@ button:focus-visible,
   font-size: 14px;
   font-weight: 600;
 }
-.group-edit-form .group-options { max-height: none; overflow: visible; }
-.group-member-list { max-height: 14rem; overflow: auto; }
+.group-member-list { display: grid; align-content: start; max-height: 14rem; overflow: auto; }
+/* A fixed height keeps the dialog still while the list is being filtered. */
+.group-member-list.searchable { height: clamp(14rem, 34vh, 20rem); max-height: none; }
+.group-member-list > p { margin: 0; padding: 8px; }
+.checklist-tools { display: grid; gap: 8px; }
+.checklist-tools > .checkbox-row { justify-self: start; min-height: 36px; font-weight: 400; cursor: pointer; }
 .group-options .checkbox-row {
   min-height: 36px;
   padding: 6px 8px;
@@ -1941,11 +1934,9 @@ button:focus-visible,
 }
 .group-options .checkbox-row:is(:hover, :focus-within) { background: var(--md-sys-color-surface-hover); }
 .group-options .checkbox-row input { flex-shrink: 0; margin: 0; }
-.dialog-actions-with-delete > .danger-button { margin-inline-end: auto; }
 .field-with-hint { display: grid; gap: 6px; }
 .field-with-hint > small { font-size: 13px; }
-@media (pointer: coarse) { .group-options .checkbox-row { min-height: 44px; } }
-@media (max-width: 600px) { .dialog-actions-with-delete > .danger-button { margin-inline-end: 0; } }
+@media (pointer: coarse) { .group-options .checkbox-row, .checklist-tools > .checkbox-row { min-height: 44px; } }
 
 .group-access-fields {
   display: grid;
@@ -3047,6 +3038,12 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 .dialog-tabs button { min-height: 36px; margin-bottom: -1px; padding: 4px 2px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--md-sys-color-on-surface-variant); font: inherit; font-weight: 600; cursor: pointer; }
 .dialog-tabs button:hover { color: var(--md-sys-color-on-surface); border-bottom-color: var(--md-sys-color-outline); }
 .dialog-tabs button[aria-selected="true"] { border-bottom-color: var(--md-sys-color-primary); color: var(--md-sys-color-on-surface); }
+/* Panels share one cell, so the dialog keeps the height of the tallest tab. */
+.dialog-tab-stack { display: grid; }
+.dialog-tab-stack > [role="tabpanel"] { grid-area: 1 / 1; min-width: 0; align-content: start; }
+.dialog-tab-stack > [data-inactive] { visibility: hidden; }
+.dialog-tab-stack > [role="tabpanel"] > .dialog-form { align-content: start; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .modset-tab-fields { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .modset-tab-fields > p { margin: 0; }
 .modset-tab-fields > ul { margin: 0; padding-left: 24px; overflow-wrap: anywhere; }

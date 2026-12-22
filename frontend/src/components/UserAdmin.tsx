@@ -6,7 +6,7 @@ import { ChevronDown, Pencil, Plus, RefreshCw, Save, Trash2, Users, UsersRound, 
 
 import { auditActionLabel, auditDetailRows, auditEntityLine, auditFilterLabel, auditSeverity, filterAuditLogs, formatDate } from "../lib/utils";
 import type { AuditFilter, AuditLog, AuthUser, DiscordWebhook, Modset, UserAccount, UserRole } from "../types";
-import { CustomSelect, Dialog, Info, RowActions } from "./common";
+import { CustomSelect, Dialog, DialogTabs, Info, MemberChecklist, RowActions } from "./common";
 import { DiscordWebhookAdmin } from "./DiscordWebhookAdmin";
 import type { UserGroup } from "../types";
 
@@ -86,6 +86,7 @@ export function UserAdmin({
   const [newRole, setNewRole] = React.useState<UserRole>("user");
   const [showCreateUserDialog, setShowCreateUserDialog] = React.useState(false);
   const [editUserId, setEditUserId] = React.useState<number | null>(null);
+  const [editTab, setEditTab] = React.useState<"account" | "groups">("account");
   const [editRole, setEditRole] = React.useState<UserRole>("user");
   const [editIsActive, setEditIsActive] = React.useState(true);
   const [editGroupIds, setEditGroupIds] = React.useState<number[]>([]);
@@ -128,6 +129,7 @@ export function UserAdmin({
   function openEditUser(user: UserAccount) {
     setFormError(null);
     setEditUserId(user.id);
+    setEditTab("account");
     setEditRole(user.role);
     setEditIsActive(user.is_active);
     setEditGroupIds(groups.filter(group => group.user_ids.includes(user.id)).map(group => group.id));
@@ -315,56 +317,57 @@ export function UserAdmin({
             <Dialog title={`Edit user ${editUser.username}`} onClose={() => setEditUserId(null)}>
               <form className="dialog-form" onSubmit={event => { handleEditUser(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not save user.")); }}>
                 {formError && <p className="error-box" role="alert">{formError}</p>}
-                <label>
-                  Role
-                  <CustomSelect<UserRole>
-                    value={editRole}
-                    options={[
-                      { value: "user", label: roleLabels.user },
-                      { value: "admin", label: roleLabels.admin },
-                    ]}
-                    onChange={setEditRole}
-                    disabled={loading}
-                    initialDialogFocus
-                    ariaLabel={`Role for ${editUser.username}`}
-                  />
-                </label>
-                <label>
-                  Status
-                  <CustomSelect<"active" | "disabled">
-                    value={editIsActive ? "active" : "disabled"}
-                    options={[
-                      { value: "active", label: "Active" },
-                      { value: "disabled", label: "Disabled" },
-                    ]}
-                    onChange={(value) => setEditIsActive(value === "active")}
-                    disabled={loading || editUser.id === currentUser.id}
-                    ariaLabel={`Status for ${editUser.username}`}
-                  />
-                </label>
-                {editUser.id === currentUser.id && <p className="muted">You cannot disable or delete your own account.</p>}
-                <div className="field-with-hint">
-                  <label>
-                    Reset password
-                    <input value={resetPassword} maxLength={256} onChange={(event) => setResetPassword(event.target.value)} type="password" autoComplete="new-password" aria-describedby="reset-password-hint" />
-                  </label>
-                  <small className="muted" id="reset-password-hint">Leave empty to keep it. A new password needs at least 12 characters.</small>
-                </div>
-                {editUser.auth_provider === "oidc" && (
-                  <p className="muted">Setting a password enables additional local login for this OIDC account.</p>
-                )}
                 <ResourceStatus state={groupsLoad} label="group memberships" />
-                {groupError && !groupsLoad.error && <p role="alert">{groupError}</p>}
-                {groups.some(group => group.oidc_user_ids?.includes(editUser.id)) && <p className="muted">Checkboxes edit manual membership. OIDC memberships are synced at sign-in.</p>}
-                <fieldset className="group-options"><legend>Groups</legend>
-                  {groups.length === 0 && <p className="muted">No groups available. Create groups in the Groups section.</p>}
-                  {groups.map(group => <label className="checkbox-row" key={group.id}>
-                    <input type="checkbox" checked={editGroupIds.includes(group.id)} disabled={loading}
-                      onChange={event => setEditGroupIds(event.target.checked ? [...editGroupIds, group.id] : editGroupIds.filter(id => id !== group.id))} />
-                    {group.name}
-                    {group.oidc_user_ids?.includes(editUser.id) && <span className="resource-info-badge">OIDC</span>}
-                  </label>)}
-                </fieldset>
+                <DialogTabs stableHeight label="User settings" active={editTab} onChange={setEditTab} tabs={[
+                  { key: "account", label: "Account", content: <div className="dialog-form">
+                    <label>
+                      Role
+                      <CustomSelect<UserRole>
+                        value={editRole}
+                        options={[
+                          { value: "user", label: roleLabels.user },
+                          { value: "admin", label: roleLabels.admin },
+                        ]}
+                        onChange={setEditRole}
+                        disabled={loading}
+                        initialDialogFocus
+                        ariaLabel={`Role for ${editUser.username}`}
+                      />
+                    </label>
+                    <label>
+                      Status
+                      <CustomSelect<"active" | "disabled">
+                        value={editIsActive ? "active" : "disabled"}
+                        options={[
+                          { value: "active", label: "Active" },
+                          { value: "disabled", label: "Disabled" },
+                        ]}
+                        onChange={(value) => setEditIsActive(value === "active")}
+                        disabled={loading || editUser.id === currentUser.id}
+                        ariaLabel={`Status for ${editUser.username}`}
+                      />
+                    </label>
+                    {editUser.id === currentUser.id && <p className="muted">You cannot disable or delete your own account.</p>}
+                    <div className="field-with-hint">
+                      <label>
+                        Reset password
+                        <input value={resetPassword} maxLength={256} onChange={(event) => setResetPassword(event.target.value)} type="password" autoComplete="new-password" aria-describedby="reset-password-hint" />
+                      </label>
+                      <small className="muted" id="reset-password-hint">Leave empty to keep it. A new password needs at least 12 characters.</small>
+                    </div>
+                    {editUser.auth_provider === "oidc" && (
+                      <p className="muted">Setting a password enables additional local login for this OIDC account.</p>
+                    )}
+                  </div> },
+                  { key: "groups", label: `Groups (${new Set([...editGroupIds, ...groups.filter(group => group.oidc_user_ids?.includes(editUser.id)).map(group => group.id)]).size})`, content: <div className="dialog-form">
+                    {groupError && !groupsLoad.error && <p role="alert">{groupError}</p>}
+                    {groups.some(group => group.oidc_user_ids?.includes(editUser.id)) && <p className="muted">Checkboxes edit manual membership. OIDC memberships are synced at sign-in.</p>}
+                    <MemberChecklist hideLegend legend="Groups" searchLabel="Find a group" placeholder="Group name" empty="No groups available. Create groups in the Groups section."
+                      items={groups.map(group => ({ id: group.id, name: group.name, badge: group.oidc_user_ids?.includes(editUser.id) ? "OIDC" : undefined }))}
+                      selected={editGroupIds} alsoSelected={groups.filter(group => group.oidc_user_ids?.includes(editUser.id)).map(group => group.id)}
+                      disabled={loading} onChange={setEditGroupIds} />
+                  </div> },
+                ]} />
                 <div className="dialog-actions">
                   <button className="secondary-button compact" onClick={() => setEditUserId(null)} type="button">
                     Cancel

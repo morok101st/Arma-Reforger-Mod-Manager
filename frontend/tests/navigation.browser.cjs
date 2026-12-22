@@ -730,6 +730,55 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert.equal(await dialog.getByRole("button", { name: "Save", exact: true }).count(), 0);
       assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate(node => node === document.activeElement));
     });
+    await test("group dialogs keep errors local and delete separately", async ({ page, start }) => {
+      await start("?view=admin&section=groups");
+      const openRow = async (action) => {
+        await page.locator(".groups-table summary").first().click();
+        await page.locator(".groups-table").getByRole("button", { name: action, exact: true }).click();
+      };
+      const dialog = page.getByRole("dialog");
+      await openRow("Edit");
+      assert.equal(await dialog.getByRole("tab", { name: /^Members/ }).getAttribute("aria-selected"), "true");
+      assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
+      assert.equal(await dialog.getByRole("button", { name: "Delete", exact: true }).count(), 0);
+      await dialog.getByRole("tab", { name: "General" }).click();
+      await page.route("**/api/admin/groups/*", (route) => route.fulfill({ status: 409, json: { detail: "Rejected for test." } }));
+      await dialog.getByLabel("Name", { exact: true }).fill("Renamed");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await dialog.getByText("Rejected for test.").waitFor();
+      await page.keyboard.press("Escape");
+      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      await openRow("Delete");
+      assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate(node => node === document.activeElement));
+      assert.equal(await dialog.getByRole("button", { name: "Save", exact: true }).count(), 0);
+      await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+      await dialog.getByText("Rejected for test.").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByLabel("Search groups", { exact: true }).fill("no such group");
+      await page.getByText("No groups match this search.").waitFor();
+    });
+    await test("long member lists keep members first and a stable height", async ({ page, start }) => {
+      const many = Array.from({ length: 60 }, (_, index) => ({ id: index + 100, username: `user-${String(index).padStart(2, "0")}`, role: "user", is_active: true, auth_provider: "local", last_login_at: null }));
+      await page.route("**/api/users", (route) => route.fulfill({ json: many }));
+      await start("?view=admin&section=groups");
+      await page.getByRole("button", { name: "Create group", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("tab", { name: /^Members/ }).click();
+      const list = dialog.locator(".group-member-list");
+      const height = () => list.evaluate((node) => node.getBoundingClientRect().height);
+      await list.locator("label").nth(59).waitFor({ state: "attached" });
+      const before = await height();
+      assert(await list.evaluate((node) => node.scrollHeight > node.clientHeight));
+      await list.getByRole("checkbox", { name: "user-42" }).check();
+      assert.equal(await list.locator("label").first().textContent(), "user-00");
+      await dialog.getByLabel("Show selected only").check();
+      assert.equal(await list.locator("label").count(), 1);
+      await list.getByRole("checkbox", { name: "user-42" }).uncheck();
+      assert.equal(await list.locator("label").count(), 1);
+      await dialog.getByLabel("Find members").fill("nobody");
+      await dialog.getByText("No matches.").waitFor();
+      assert.equal(await height(), before);
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],

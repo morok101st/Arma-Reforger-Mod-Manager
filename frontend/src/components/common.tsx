@@ -96,6 +96,34 @@ export function Dialog({ title, children, onClose, initialFocusRef }: {
   );
 }
 
+export function DialogTabs<K extends string>({ label, tabs, active, onChange, stableHeight, focusActive }: {
+  label: string; tabs: { key: K; label: string; content: React.ReactNode }[]; active: K; onChange: (key: K) => void;
+  stableHeight?: boolean; focusActive?: boolean;
+}) {
+  const id = React.useId();
+  return <>
+    <div className="dialog-tabs" role="tablist" aria-label={label}>
+      {tabs.map((tab, index) => <button key={tab.key} type="button" role="tab" id={`${id}-${tab.key}-tab`} aria-controls={`${id}-${tab.key}-panel`}
+        aria-selected={active === tab.key} tabIndex={active === tab.key ? 0 : -1} data-dialog-initial-focus={focusActive && active === tab.key ? true : undefined}
+        onClick={() => onChange(tab.key)}
+        onKeyDown={event => {
+          const last = tabs.length - 1;
+          const next = event.key === "ArrowRight" ? (index === last ? 0 : index + 1)
+            : event.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
+            : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+          if (next === null) return;
+          event.preventDefault();
+          onChange(tabs[next].key);
+          (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
+        }}>{tab.label}</button>)}
+    </div>
+    <div className={stableHeight ? "dialog-tab-stack" : undefined}>
+      {tabs.map(tab => <div key={tab.key} role="tabpanel" id={`${id}-${tab.key}-panel`} aria-labelledby={`${id}-${tab.key}-tab`}
+        {...(stableHeight ? { "data-inactive": active !== tab.key ? true : undefined } : { hidden: active !== tab.key })}>{tab.content}</div>)}
+    </div>
+  </>;
+}
+
 export function ParentAccessNotice({ parentName }: { parentName: string | null | undefined }) {
   return <div className="danger-callout">
     <TriangleAlert className="status-icon warn" size={20} />
@@ -104,6 +132,41 @@ export function ParentAccessNotice({ parentName }: { parentName: string | null |
       <span>Without read access to {parentName ?? "the parent modset"}, this modset is blocked for them.</span>
     </div>
   </div>;
+}
+
+type ChecklistItem = { id: number; name: string; note?: string; badge?: string };
+
+export function MemberChecklist({ legend, searchLabel, placeholder, items, selected, alsoSelected = [], disabled, empty, hideLegend, onChange }: {
+  legend: string; searchLabel: string; placeholder: string; items: ChecklistItem[]; selected: number[];
+  alsoSelected?: number[]; disabled?: boolean; empty?: string; hideLegend?: boolean; onChange: (ids: number[]) => void;
+}) {
+  const [search, setSearch] = React.useState("");
+  // Both sets are snapshots, so rows never move or vanish while boxes are being ticked.
+  const [pinned] = React.useState(() => new Set([...selected, ...alsoSelected]));
+  const [shown, setShown] = React.useState<Set<number> | null>(null);
+  const searchable = items.length > 8;
+  const query = search.trim().toLocaleLowerCase();
+  const visible = items
+    .filter(item => item.name.toLocaleLowerCase().includes(query) && (!shown || shown.has(item.id)))
+    .sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)) || a.name.localeCompare(b.name));
+  return <>
+    {searchable && <div className="checklist-tools">
+      <label>{searchLabel}<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={placeholder} /></label>
+      <label className="checkbox-row"><input type="checkbox" checked={shown !== null} onChange={event => setShown(event.target.checked ? new Set([...selected, ...alsoSelected]) : null)} />Show selected only</label>
+    </div>}
+    <fieldset className="group-options"><legend className={hideLegend ? "visually-hidden" : undefined}>{legend}</legend>
+      <div className={`group-member-list${searchable ? " searchable" : ""}`}>
+        {items.length === 0 && empty && <p className="muted">{empty}</p>}
+        {items.length > 0 && visible.length === 0 && <p className="muted">No matches.</p>}
+        {visible.map(item => <label className="checkbox-row" key={item.id}>
+          <input type="checkbox" checked={selected.includes(item.id)} disabled={disabled}
+            onChange={event => onChange(event.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id))} />
+          {item.name}{item.note}
+          {item.badge && <span className="resource-info-badge">{item.badge}</span>}
+        </label>)}
+      </div>
+    </fieldset>
+  </>;
 }
 
 export function StatusIcon({ status }: { status: ModStatus }) {
