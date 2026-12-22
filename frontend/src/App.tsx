@@ -242,7 +242,7 @@ export function App() {
                 <RefreshCw size={16} /> Review updates
               </button>}
             <button className="secondary-button compact" type="button" disabled={!modsetsReady || !modsReady || !activeModset || actions.loading} onClick={() => activeModset && actions.exportModset(activeModset.id, activeModset.name).catch(() => null)}><Download size={16} /> Export Modset</button>
-            <button className="primary-button compact" type="button" disabled={!canEdit || actions.loading} onClick={handleShowAddMod}><Plus size={16} /> Add mod</button>
+            <button className="primary-button compact" type="button" disabled={!canEdit || actions.loading} title={activeModset && !activeModset.can_edit ? "You need write access to add mods." : undefined} onClick={handleShowAddMod}><Plus size={16} /> Add mod</button>
           </div>
         </header>}
         {view.showDashboard && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
