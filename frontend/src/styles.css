@@ -1066,13 +1066,12 @@ button:disabled {
 .activity-list button,
 .activity-list .compact-list-entry.static {
   column-gap: 12px;
-  grid-template-columns: 20px minmax(140px, 0.65fr) minmax(240px, 1.5fr) max-content;
+  grid-template-columns: 20px minmax(0, 1fr) max-content;
   min-height: 0;
   padding: 7px 10px;
   row-gap: 3px;
 }
 
-.activity-entry-title,
 .activity-entry-summary,
 .activity-entry-time {
   min-width: 0;
@@ -1080,6 +1079,8 @@ button:disabled {
 }
 
 .activity-list .activity-entry-summary {
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.92rem;
   margin: 0;
 }
 
@@ -1097,10 +1098,9 @@ button:disabled {
   }
 
   .activity-entry-icon {
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 2;
   }
 
-  .activity-entry-title,
   .activity-entry-summary,
   .activity-entry-time {
     grid-column: 2;
@@ -1287,8 +1287,16 @@ button:disabled {
 .export-order-table {
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--shape-corner-sm);
-  overflow: hidden;
+  overflow: auto;
+  max-height: min(60vh, 34rem);
 }
+
+/* A fixed height keeps the page from jumping while the search narrows the list. */
+.export-order-table.searchable { height: min(60vh, 34rem); }
+.export-order-table .export-order-header { position: sticky; top: 0; z-index: 1; }
+.export-order-search { display: grid; gap: 6px; max-width: 24rem; }
+.export-order-empty { margin: 0; padding: 10px; }
+.overview-empty { justify-items: start; }
 
 .export-order-content {
   display: grid;
@@ -2753,7 +2761,7 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 }
 .activity-list button:hover { background: var(--md-sys-color-surface-hover); }
 .activity-entry-time { font-variant-numeric: tabular-nums; }
-.export-order-card .export-order-table { border: 0; border-radius: 0; overflow: visible; }
+.export-order-card .export-order-table { border: 0; border-radius: 0; }
 .export-order-card .export-order-row:not(.export-order-header):not(.highlighted) { background: transparent; }
 .dashboard-grid > .version-health-card { grid-column: 1 / -1; }
 .dashboard-grid .health-summary-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -2786,6 +2794,22 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 }
 .health-filter-arrow { display: none; color: var(--md-sys-color-on-surface-variant); }
 .attention-heading { flex-wrap: wrap; }
+/* Side by side, both list headings share the toggle's height so the rows line up. */
+@media (min-width: 901px) {
+  .dashboard-grid .attention-heading,
+  .dashboard-grid .recent-card > .section-title { display: flex; align-items: center; min-height: 44px; margin-block: 0; }
+  .dashboard-grid .attention-heading { flex-wrap: nowrap; }
+  .dashboard-grid .attention-toggle,
+  .dashboard-grid .attention-heading > .section-title { white-space: nowrap; }
+}
+/* Narrow columns: tighten the heading row so the toggle stays inside the card. */
+.priority-card { container-type: inline-size; }
+@container (max-width: 300px) {
+  .dashboard-grid .attention-heading { gap: 8px; }
+  .dashboard-grid .attention-heading > .section-title { font-size: 16px; }
+  .dashboard-grid .attention-toggle { padding-inline: 8px; }
+  .dashboard-grid .attention-toggle .disclosure-chevron { display: none; }
+}
 
 @media (max-width: 900px) {
   .dashboard-grid .health-summary { grid-template-columns: 8px minmax(0, 1fr) auto 4ch 14px; }

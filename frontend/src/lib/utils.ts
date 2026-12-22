@@ -92,17 +92,6 @@ export function auditDetailRows(detail: Record<string, unknown>, names: AuditNam
   return { changes, fields };
 }
 
-export function modsetActivityTitle(entry: ModsetActivity) {
-  if (entry.action === "mod_created") return "Added mod";
-  if (entry.action === "mod_deleted") return "Removed mod";
-  if (entry.action === "mod_updated") {
-    if (entry.detail.current_version_changed) return "Changed installed version";
-    if (entry.detail.pinned_changed) return "Changed pin state";
-    return "Updated mod";
-  }
-  return auditActionLabel(entry.action);
-}
-
 export function modsetActivitySummary(entry: ModsetActivity) {
   const modName = typeof entry.detail.mod_name === "string" && entry.detail.mod_name ? entry.detail.mod_name : entry.entity_id ?? "Unknown mod";
   const actor = entry.actor_username ?? "system";

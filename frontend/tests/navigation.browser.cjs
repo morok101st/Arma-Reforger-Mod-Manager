@@ -401,7 +401,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert.equal(await health.getByRole("button").count(), 4);
       const attention = p.locator(".priority-card");
       assert.equal(await attention.locator(".compact-list button").count(), 6);
-      await attention.getByRole("button", { name: "Show all 8 mods", exact: true }).click();
+      await attention.getByRole("button", { name: "Show all", exact: true }).click();
       assert.equal(await attention.locator(".compact-list button").count(), 8);
       await attention.getByRole("button", { name: "Show fewer", exact: true }).click();
       assert.equal(await attention.locator(".compact-list button").count(), 6);
@@ -423,7 +423,9 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.getByRole("button", { name: "Back to overview", exact: true }).click();
       await health.waitFor();
       assert((await p.locator(".dashboard-stats").boundingBox()).y < (await health.boundingBox()).y);
-      assert.equal(await attention.getByRole("button", { name: "Show all 8 mods", exact: true }).count(), 0);
+      await attention.getByRole("button", { name: "Show all", exact: true }).click();
+      assert.equal(await attention.locator(".compact-list button").count(), 8);
+      assert.equal(await attention.locator(".section-count").innerText(), "8");
     });
     await test("refresh survives reload and second tab, completes and retries after interruption", async (f) => {
       const p = f.page;
@@ -847,6 +849,48 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await page.getByText("admin · group Mappers", { exact: true }).first().waitFor();
       await page.getByRole("button", { name: "Modsets", exact: true }).last().click();
       await page.getByText("No audit entries match this filter.").waitFor();
+    });
+    await test("overview shows a hint instead of empty cards", async ({ page, start }) => {
+      await page.route("**/api/mods?**", (route) => route.request().method() === "GET" ? route.fulfill({ json: [] }) : route.fallback());
+      await start("?modset=1");
+      const empty = page.locator(".overview-empty");
+      await empty.waitFor();
+      assert.equal(await page.locator(".dashboard-grid").count(), 0);
+      await page.getByRole("heading", { name: "Modset changes" }).waitFor();
+      await empty.getByRole("button", { name: "Add mod" }).click();
+      await page.getByRole("dialog").getByText("Add mod").first().waitFor();
+    });
+    await test("export order search keeps positions and errors stay in the section", async ({ page, start }) => {
+      const many = Array.from({ length: 30 }, (_, index) => ({ id: `M${index}`, name: `Searchable ${String(index).padStart(2, "0")}`, current_version: "1.0", latest_version: "1.0", status: "UP_TO_DATE", dependencies: [], dependents: [], versions: [], blocking_dependents: [], core_dependents: [], source_url: null, load_order: 500 + index * 10 }));
+      await page.route("**/api/mods?**", (route) => route.request().method() === "GET" ? route.fulfill({ json: many }) : route.fallback());
+      await page.route("**/export-order**", (route) => route.fulfill({ status: 409, json: { detail: "Rejected for test" } }));
+      await start("?modset=1");
+      const card = page.locator(".export-order-card");
+      await card.getByRole("button", { name: "Expand" }).click();
+      const table = card.locator(".export-order-table");
+      assert(await table.evaluate((node) => getComputedStyle(node).overflowY === "auto" && node.clientHeight < innerHeight));
+      // A drag past the lower or upper edge scrolls the list.
+      const dragTo = (where) => card.evaluate((node, edge) => {
+        const list = node.querySelector(".export-order-table"), data = new DataTransfer();
+        list.querySelector(".export-order-grip").dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: data }));
+        const rect = list.getBoundingClientRect();
+        window.dragTimer = setInterval(() => document.dispatchEvent(new DragEvent("dragover", { bubbles: true, clientY: edge === "below" ? rect.bottom + 30 : rect.top - 30 })), 20);
+      }, where);
+      const stopDrag = () => card.evaluate((node) => { clearInterval(window.dragTimer); node.querySelector(".export-order-grip").dispatchEvent(new DragEvent("dragend", { bubbles: true })); });
+      await table.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await dragTo("below");
+      await page.waitForFunction(() => document.querySelector(".export-order-table").scrollTop > 200);
+      await stopDrag();
+      await dragTo("above");
+      await page.waitForFunction(() => document.querySelector(".export-order-table").scrollTop === 0);
+      await stopDrag();
+      await card.getByLabel("Find a mod").fill("Searchable 07");
+      assert.equal(await card.locator(".export-order-row:not(.export-order-header)").count(), 1);
+      await card.getByRole("cell", { name: "Export position 8 for Searchable 07" }).waitFor();
+      assert.equal(await card.locator('.export-order-grip[draggable="true"]').count(), 0);
+      await card.getByRole("button", { name: "Move Searchable 07 up" }).click();
+      await card.getByText("Rejected for test").waitFor();
+      assert.equal(await page.getByText("Rejected for test").count(), 1);
     });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [

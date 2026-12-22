@@ -282,7 +282,7 @@ export function App() {
             openMod={handleOpenMod}
             activeModsetName={activeModsetName}
             loading={actions.loading}
-            error={actions.error}
+            onAddMod={handleShowAddMod}
             modsetActivityPage={mods.modsetActivityPage}
             canPageBackModsetActivity={mods.canPageBackModsetActivity}
             canPageForwardModsetActivity={mods.canPageForwardModsetActivity}

@@ -200,7 +200,7 @@ export function useAppActions({
   }, [action, mods]);
 
   const updateExportOrder = React.useCallback(async (modIds: string[]) => {
-    await action.run(() => mods.updateExportOrder(modIds), { rethrow: true });
+    await action.run(() => mods.updateExportOrder(modIds), { rethrow: true, reportError: false });
   }, [action, mods]);
 
   const activateModset = React.useCallback(async (modsetId: number) => {
