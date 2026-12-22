@@ -223,7 +223,7 @@ export function ModDetail({
       {showDeleteDialog && (
         <Dialog title="Delete mod" onClose={() => setShowDeleteDialog(false)}>
           <div className="dialog-form">
-            {Boolean(selected.child_modsets_count) && <p className="error-box">Removing this parent mod also removes it from {selected.child_modsets_count} child modset(s). Their export order for other mods stays unchanged.</p>}
+            {Boolean(selected.child_modsets_count) && <p className="error-box">Removing this parent mod also removes it from {selected.child_modsets_count} {selected.child_modsets_count === 1 ? "child modset" : "child modsets"}. Their export order for other mods stays unchanged.</p>}
             {selected.delete_blocked ? (
               <>
                 <div className="danger-callout">
@@ -384,7 +384,7 @@ export function ModDetail({
       )}
 
       <section className="mod-version-section" aria-label="Versions">
-        {Boolean(selected.child_modsets_count) && <p className="muted">This is a parent modset. Installed version changes also apply to {selected.child_modsets_count} child modset(s).</p>}
+        {Boolean(selected.child_modsets_count) && <p className="muted">This is a parent modset. Installed version changes also apply to {selected.child_modsets_count} {selected.child_modsets_count === 1 ? "child modset" : "child modsets"}.</p>}
         {selected.status !== "NOT_INSTALLED" && <div className={`mod-version-status ${selected.status.toLowerCase()}`}><StatusIcon status={selected.status} /><strong>{statusLabel(selected.status)}</strong></div>}
         <div className="mod-version-comparison">
           <div><span>Installed version</span><strong className={selected.current_version ? undefined : "version-unavailable"}>{selected.current_version ?? "Not installed"}</strong></div>

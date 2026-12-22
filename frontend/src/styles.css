@@ -922,41 +922,6 @@ button:disabled {
   color: var(--md-sys-color-on-primary-container);
 }
 
-.modset-sharing-state {
-  align-items: center;
-  display: inline-flex;
-  gap: 4px;
-  vertical-align: middle;
-}
-
-.modset-sharing-state.groups {
-  background: color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
-  border-radius: 999px;
-  color: var(--md-sys-color-primary);
-  font-weight: 600;
-  padding: 2px 8px;
-}
-
-:root[data-theme="dark"] .modset-sharing-state.groups {
-  background: rgba(255, 206, 58, 0.12);
-  border-color: rgba(255, 206, 58, 0.24);
-}
-
-.modset-sharing-state svg {
-  flex: 0 0 auto;
-}
-
-.modset-edit-row {
-  cursor: pointer;
-  grid-template-columns: minmax(220px, 1fr) minmax(360px, auto);
-}
-
-.modset-edit-row.active {
-  background: var(--md-sys-color-surface-container-high);
-  border-color: var(--md-sys-color-outline);
-}
-
 .status-band.update_available {
   background: #fff8e3;
   border-color: #dec165;
@@ -1388,30 +1353,6 @@ button:disabled {
 .dialog-form {
   display: grid;
   gap: 14px;
-}
-
-.modset-list {
-  display: grid;
-  gap: 10px;
-}
-
-.modset-row {
-  background: var(--md-sys-color-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--shape-corner-sm);
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-}
-
-.modset-row-actions {
-  display: grid;
-  gap: 8px;
-  grid-auto-columns: max-content;
-  grid-auto-flow: column;
-  justify-content: flex-end;
-  justify-self: end;
-  max-width: 100%;
 }
 
 .export-order-table {
@@ -1861,22 +1802,6 @@ button:focus-visible,
   .webhook-row {
     grid-template-columns: 1fr;
   }
-
-  .modset-edit-row {
-    grid-template-columns: 1fr;
-  }
-
-  .modset-row-actions {
-    gap: 8px;
-    grid-auto-columns: 1fr;
-    grid-auto-flow: row;
-    justify-self: start;
-    width: 100%;
-  }
-
-  .modset-row-actions .secondary-button.compact {
-    width: 100%;
-  }
 }
 
 @media (max-width: 1120px) {
@@ -1886,22 +1811,6 @@ button:focus-visible,
   }
 
   .section-heading .secondary-button.compact {
-    width: 100%;
-  }
-
-  .modset-edit-row {
-    grid-template-columns: 1fr;
-  }
-
-  .modset-row-actions {
-    gap: 8px;
-    grid-auto-columns: 1fr;
-    grid-auto-flow: row;
-    justify-self: start;
-    width: 100%;
-  }
-
-  .modset-row-actions .secondary-button.compact {
     width: 100%;
   }
 
@@ -2562,8 +2471,6 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .modsets-filters > label:has(input[type="search"]) { width: min(100%, 360px); }
 .modsets-filters > label { gap: 8px; }
 .modsets-filters > span { margin-inline-start: auto; padding-bottom: 10px; font-size: 13px; }
-.permission-select { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface); border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--shape-corner-sm); min-height: 42px; padding: 8px 12px; font: inherit; width: 100%; }
-.permission-select:hover:not(:disabled) { border-color: var(--md-sys-color-outline); }
 .modsets-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
 .modsets-table th { font-size: 13px; font-weight: 600; color: var(--md-sys-color-on-surface-variant); padding: 12px 16px; background: var(--md-sys-color-surface-container); border-bottom: 1px solid var(--md-sys-color-outline-variant); }
 .modsets-table th:first-child { border-start-start-radius: var(--shape-corner-sm); }
@@ -2777,7 +2684,7 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 .skip-link { position: fixed; inset: 8px auto auto 8px; z-index: 100; padding: 12px 16px; border-radius: 8px; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
 @media (max-width: 600px) {
-  input, select, textarea, .custom-select-trigger, .permission-select { font-size: 16px; }
+  input, select, textarea, .custom-select-trigger { font-size: 16px; }
 }
 @media (forced-colors: active) {
   button, input, select, textarea, summary { border-color: ButtonText; }

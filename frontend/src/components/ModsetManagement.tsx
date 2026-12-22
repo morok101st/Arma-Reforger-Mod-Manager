@@ -145,7 +145,7 @@ export function ModsetManagement({
               <input ref={createNameRef} maxLength={120} disabled={loading} value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Server A" />
             </label>
             <label>Parent modset<CustomSelect value={parentId} onChange={setParentId} disabled={loading} ariaLabel="Parent modset" options={[{value:"", label:"None — independent modset"}, ...modsets.filter(set => !set.parent_modset_id).map(set => ({value:String(set.id), label:set.name}))]} /></label>
-            {parentId && <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order and insert local mods"},{value:"independent",label:"Independent order"}]} /></label>}
+            {parentId && <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order"},{value:"independent",label:"Independent order"}]} /></label>}
             {parentId
               ? <ParentAccessNotice parentName={modsets.find(set => String(set.id) === parentId)?.name} />
               : <p className="muted">Inherit mods and binding versions from one parent modset.</p>}
@@ -169,7 +169,7 @@ export function ModsetManagement({
         <Dialog title={`Delete modset ${deleteModsetTarget.name}`} onClose={() => setDeleteModsetId(null)}>
           <div className="dialog-form">
             <ResourceStatus state={loadState} label="modsets" />
-            {deleteModsetTarget.tracked_mods_count > 0 ? (
+            {deleteModsetTarget.tracked_mods_count > 0 && (
               <div className="danger-callout">
                 <TriangleAlert className="status-icon warn" size={20} />
                 <div>
@@ -179,8 +179,6 @@ export function ModsetManagement({
                   </span>
                 </div>
               </div>
-            ) : (
-              <p className="muted">Delete this modset?</p>
             )}
             <p className="muted">Delete <strong>{deleteModsetTarget.name}</strong> permanently? This cannot be undone.</p>
             {error && <p className="error-box" role="alert">{error}</p>}

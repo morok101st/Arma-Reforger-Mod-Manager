@@ -18,7 +18,7 @@ Inherited entries identify their source in the browser, detail and export-order 
 
 Child modsets support two export-order modes:
 
-- **Follow parent order and insert local mods** (`parent`): default for new child modsets. The parent determines the relative order of inherited mods. Move your own mods between them using top/up/down/bottom controls. Positions are displayed as read-only ranks; inherited mods cannot be moved.
+- **Follow parent order** (`parent`): default for new child modsets. The parent determines the relative order of inherited mods. Move your own mods between them using top/up/down/bottom controls. Positions are displayed as read-only ranks; inherited mods cannot be moved.
 - **Independent order** (`independent`): the previous behavior. Every position stays local, including inherited mods, with all movement controls available. Existing modsets retain this mode during migration.
 
 In following mode, a local insertion records the parent mod before which it belongs and the remaining parent IDs at that moment as fallback anchors. Moving a parent mod moves its preceding local insertions with it. New parent mods appear at their parent positions. If an anchor disappears, local mods stay before the first surviving fallback; if none remain, they go to the end. Local order within each insertion group is retained. The export editor can also place all local mods at the end.

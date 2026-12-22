@@ -162,7 +162,7 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
               <label>Parent modset<CustomSelect value={parentId} onChange={setParentId} ariaLabel="Parent modset" options={[{value:"", label:modset.parent_modset_id ? "Detach — keep current mods and versions" : "None — independent modset"}, ...modsets.filter(set => set.id !== modset.id && !set.parent_modset_id && (!modset.parent_modset_id || set.id === modset.parent_modset_id)).map(set => ({value:String(set.id),label:set.name}))]} /></label>
               {parentId && <ParentAccessNotice parentName={parentName} />}
               {parentId && <>
-                <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={action.loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order and insert local mods"},{value:"independent",label:"Independent order"}]} /></label>
+                <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={action.loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order"},{value:"independent",label:"Independent order"}]} /></label>
                 <p className="muted">{orderMode === "parent" ? "Parent mods keep their relative order. Move local mods between them; later parent changes are merged automatically." : "All export positions stay local. Later parent order changes do not move your mods."}</p>
               </>}
               </fieldset>}
