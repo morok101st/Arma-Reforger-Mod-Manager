@@ -12,7 +12,7 @@ See the [desktop and mobile examples](screenshots.md#armm-version-and-release-up
 
 ## Workspace and version health
 
-Select **Workspace**, then choose the **Active modset**. The toolbar owns **Export Modset** and **Add mod**. On desktop the left browser contains search, the **Show filters** control, **Back to overview** and tracked mods. The filter panel offers a status **Filter** and **Sort by** options **Updates first** and **Name**. On smaller screens, use **Open mod list** to open the drawer; selecting a mod, Escape, the close button or the backdrop closes it.
+Select **Workspace**, then choose the **Active modset**. The toolbar owns **Export Modset** and **Add mod**. **Add mod** takes a Workshop ID that is not yet in the modset and checks it against the Workshop before saving; change the version of a listed mod in its mod view. On desktop the left browser contains search, the **Show filters** control, **Back to overview** and tracked mods. The filter panel offers a status **Filter** and **Sort by** options **Updates first** and **Name**. On smaller screens, use **Open mod list** to open the drawer; selecting a mod, Escape, the close button or the backdrop closes it.
 
 The Overview shows counts, the automatic schedule, Version health, Needs attention and Recently checked. Select a Version health category to filter the mod browser; this clears search and opens the mobile browser when needed.
 
