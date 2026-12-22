@@ -799,7 +799,6 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert.equal(await dialog.getByRole("tab", { name: /^Modsets/ }).getAttribute("aria-selected"), "true");
       assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
       await dialog.getByRole("button", { name: "None", exact: true }).click();
-      await dialog.getByText("This webhook is active but will never send update alerts.").waitFor();
       await dialog.getByRole("tab", { name: "General", exact: true }).click();
       await dialog.getByLabel("Webhook URL", { exact: true }).fill("http://example.com");
       assert(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled());
@@ -830,6 +829,24 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await dialog.getByRole("combobox", { name: /^Status for / }).click();
       await page.getByRole("option", { name: "Disabled", exact: true }).click();
       await dialog.getByText("Sync keys keep working").waitFor();
+    });
+    await test("audit filters search every entry and show names", async ({ page, start }) => {
+      const asked = [];
+      await page.route("**/api/audit?**", (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        asked.push([query.get("category"), query.get("offset")]);
+        const entry = (id) => ({ id, actor_username: "admin", action: "group_updated", entity_type: "user", entity_id: "9", detail: { name: "Mappers", user_ids: [] }, ip_address: null, user_agent: null, created_at: "2026-09-01T10:00:00Z" });
+        route.fulfill({ json: query.get("category") === "modset" ? [] : Array.from({ length: 26 }, (_, index) => entry(index + 1)) });
+      });
+      await start("?view=admin&section=audit");
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await page.getByText("Page 2", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Users", exact: true }).last().click();
+      await page.getByText("Page 1", { exact: true }).waitFor();
+      assert.deepEqual(asked.at(-1), ["user", "0"]);
+      await page.getByText("admin · group Mappers", { exact: true }).first().waitFor();
+      await page.getByRole("button", { name: "Modsets", exact: true }).last().click();
+      await page.getByText("No audit entries match this filter.").waitFor();
     });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [

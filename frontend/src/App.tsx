@@ -327,6 +327,8 @@ export function App() {
             currentUser={authUser}
             loading={actions.loading || groups.loading}
             auditLogs={admin.auditLogs}
+            auditFilter={admin.auditFilter}
+            onAuditFilterChange={admin.changeAuditFilter}
             changeOwnPassword={actions.changeOwnPassword}
             createDiscordWebhook={actions.createDiscordWebhook}
             createUser={actions.createUser}

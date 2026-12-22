@@ -4,7 +4,7 @@ import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
 import { ChevronDown, Pencil, Plus, RefreshCw, Save, Trash2, Users, UsersRound, Webhook, ScrollText, KeyRound, TriangleAlert } from "lucide-react";
 
-import { auditActionLabel, auditDetailRows, auditEntityLine, auditFilterLabel, auditSeverity, filterAuditLogs, formatDate } from "../lib/utils";
+import { auditActionLabel, auditDetailRows, auditEntityLine, auditFilterLabel, auditSeverity, formatDate } from "../lib/utils";
 import type { AuditFilter, AuditLog, AuthUser, DiscordWebhook, Modset, UserAccount, UserRole } from "../types";
 import { CustomSelect, Dialog, DialogTabs, Info, MemberChecklist, RowActions } from "./common";
 import { DiscordWebhookAdmin } from "./DiscordWebhookAdmin";
@@ -32,6 +32,8 @@ export function UserAdmin({
   currentUser,
   loading,
   auditLogs,
+  auditFilter,
+  onAuditFilterChange,
   changeOwnPassword,
   createDiscordWebhook,
   createUser,
@@ -63,6 +65,8 @@ export function UserAdmin({
   currentUser: AuthUser;
   loading: boolean;
   auditLogs: AuditLog[];
+  auditFilter: AuditFilter;
+  onAuditFilterChange: (filter: AuditFilter) => void;
   changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<void>;
   createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<unknown>;
   createUser: (username: string, password: string, role: UserRole) => Promise<void>;
@@ -96,7 +100,6 @@ export function UserAdmin({
   const [resetPassword, setResetPassword] = React.useState("");
   const [deleteUserId, setDeleteUserId] = React.useState<number | null>(null);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
-  const [auditFilter, setAuditFilter] = React.useState<AuditFilter>("all");
 
   // Sync keys keep working when their issuer loses access, so the dialogs have to say so.
   const [syncRows, setSyncRows] = React.useState<SyncAccessOverview[] | null>(null);
@@ -125,7 +128,11 @@ export function UserAdmin({
   const ownedModsets = deleteTarget && loadStates.modsets.loaded && !loadStates.modsets.error
     ? modsets.filter(modset => modset.owner_username === deleteTarget.username).length : null;
   const usernameValid = /^[A-Za-z0-9_.-]{3,80}$/.test(newUsername.trim());
-  const filteredAuditLogs = React.useMemo(() => filterAuditLogs(auditLogs, auditFilter), [auditLogs, auditFilter]);
+  const auditNames = React.useMemo(() => ({
+    modsets: new Map(modsets.map(modset => [modset.id, modset.name])),
+    users: new Map(users.map(user => [user.id, user.username])),
+    groups: new Map(groups.map(group => [group.id, group.name])),
+  }), [modsets, users, groups]);
 
   async function handleOwnPasswordChange(event: React.FormEvent) {
     event.preventDefault();
@@ -456,22 +463,22 @@ export function UserAdmin({
             <ResourceStatus state={loadStates.audit} label="audit log" />
             {loadStates.audit.loaded && !loadStates.audit.error && <>
             <div className="audit-filters" aria-label="Audit filters">
-              {(["all", "auth", "user", "mod", "integration", "failures"] as AuditFilter[]).map((filter) => (
-                <button className={auditFilter === filter ? "active" : ""} aria-pressed={auditFilter === filter} key={filter} onClick={() => setAuditFilter(filter)} type="button">
+              {(["all", "auth", "user", "modset", "mod", "integration", "failures"] as AuditFilter[]).map((filter) => (
+                <button className={auditFilter === filter ? "active" : ""} aria-pressed={auditFilter === filter} key={filter} onClick={() => onAuditFilterChange(filter)} type="button">
                   {auditFilterLabel(filter)}
                 </button>
               ))}
             </div>
             <div className="audit-list">
-              {filteredAuditLogs.map((entry) => {
-                const { changes, fields } = auditDetailRows(entry.detail);
+              {auditLogs.map((entry) => {
+                const { changes, fields } = auditDetailRows(entry.detail, auditNames);
                 return <details className="audit-row" key={entry.id}>
                   <summary className="audit-row-summary">
                     <span className="audit-row-header">
                       <strong>{auditActionLabel(entry.action)}</strong>
                       {auditSeverity(entry) === "failure" && <span className="resource-info-badge audit-badge failure">Failure</span>}
                     </span>
-                    <span className="audit-row-entity">{auditEntityLine(entry)}</span>
+                    <span className="audit-row-entity">{auditEntityLine(entry, auditNames)}</span>
                     <time dateTime={entry.created_at}>{formatDate(entry.created_at)}</time>
                     <ChevronDown className="audit-row-chevron" size={16} aria-hidden="true" />
                   </summary>
@@ -489,8 +496,7 @@ export function UserAdmin({
                   </div>
                 </details>;
               })}
-              {auditLogs.length === 0 && <p className="muted">No audit entries stored.</p>}
-              {auditLogs.length > 0 && filteredAuditLogs.length === 0 && <p className="muted">No audit entries match this filter.</p>}
+              {auditLogs.length === 0 && <p className="muted">{auditFilter === "all" ? "No audit entries stored." : "No audit entries match this filter."}</p>}
             </div>
             <div className="list-pagination">
               <span className="muted">{`Page ${auditLogPage + 1}`}</span>

@@ -18,6 +18,7 @@ import type {
   UserGroup,
   GroupWrite,
   GroupPermission,
+  AuditFilter,
 } from "../types";
 
 export type ReleaseStatus = {
@@ -323,8 +324,8 @@ export function createApiClient(onUnauthorized?: () => void) {
         throw new Error(payload?.detail ?? "Could not reset password.");
       }
     },
-    async listAuditLogs(limit = 25, offset = 0) {
-      const response = await request(`/audit?limit=${limit}&offset=${offset}`);
+    async listAuditLogs(limit = 25, offset = 0, filter: AuditFilter = "all") {
+      const response = await request(`/audit?limit=${limit}&offset=${offset}${filter === "all" ? "" : `&category=${filter}`}`);
       return readJsonOrThrow<AuditLog[]>(response, "Could not load audit log.");
     },
     async getSchedulerStatus() {

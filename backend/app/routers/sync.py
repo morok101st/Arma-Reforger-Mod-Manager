@@ -122,18 +122,18 @@ def create_sync_access(modset_id: int, request: Request, db: Session = Depends(g
     access.requires_renewal = False
     access.created_at = datetime.now(timezone.utc)
     access.last_used_at = None
-    audit_event(db, action="sync_access_created", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+    audit_event(db, action="sync_access_created", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse({**_status(db, access), "access_key": key}, headers=NO_CACHE)
 
 
 @router.delete("/modsets/{modset_id}/sync-access")
 def disable_sync_access(modset_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(require_admin_user)):
     lock_inheritance_graph(db)
-    require_modset_permission(db, user, modset_id, "manage")
+    modset = require_modset_permission(db, user, modset_id, "manage")
     access = db.get(ModsetSyncAccess, modset_id)
     if access:
         access.is_active = False
-    audit_event(db, action="sync_access_disabled", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+    audit_event(db, action="sync_access_disabled", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), headers=NO_CACHE)
 
 
@@ -219,7 +219,7 @@ def create_configured_sync(payload: SyncCreate, request: Request, db: Session = 
         parent_id_at_creation=modset.base_modset_id, created_at=datetime.now(timezone.utc),
         configuration=payload.model_dump(exclude={"modset_id"}, exclude_none=True))
     db.add(access)
-    audit_event(db, action="sync_access_created", entity_type="modset", entity_id=str(modset.id), actor=user, request=request)
+    audit_event(db, action="sync_access_created", entity_type="modset", entity_id=str(modset.id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), status_code=201, headers=NO_CACHE)
 
 
@@ -250,7 +250,7 @@ def _rotate_key(access: ModsetSyncAccess, modset: ModSet, user: User) -> None:
 @router.post("/admin/sync-access/{modset_id}/enable")
 def enable_configured_sync(modset_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(require_admin_user)):
     lock_inheritance_graph(db)
-    require_modset_permission(db, user, modset_id, "manage")
+    modset = require_modset_permission(db, user, modset_id, "manage")
     access = db.get(ModsetSyncAccess, modset_id)
     if access is None:
         raise HTTPException(404, "Sync access not found.")
@@ -258,7 +258,7 @@ def enable_configured_sync(modset_id: int, request: Request, db: Session = Depen
         raise HTTPException(409, "Renew the sync key before enabling this access.")
     if not access.is_active:
         access.is_active = True
-        audit_event(db, action="sync_access_enabled", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+        audit_event(db, action="sync_access_enabled", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), headers=NO_CACHE)
 
 
@@ -270,7 +270,7 @@ def renew_configured_sync_key(modset_id: int, request: Request, db: Session = De
     if access is None:
         raise HTTPException(404, "Sync access not found.")
     _rotate_key(access, modset, user)
-    audit_event(db, action="sync_access_key_renewed", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+    audit_event(db, action="sync_access_key_renewed", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), headers=NO_CACHE)
 
 
@@ -294,7 +294,7 @@ def update_configured_sync(modset_id: int, payload: SyncUpdate, request: Request
         if not hmac.compare_digest(access.key_hash, _digest(key)):
             raise HTTPException(409, "The stored key cannot be recovered. Replace it explicitly.")
     access.configuration = payload.model_dump(exclude={"accessKey", "replaceKey"}, exclude_none=True)
-    audit_event(db, action="sync_access_updated", entity_type="modset", entity_id=str(modset_id), actor=user, request=request)
+    audit_event(db, action="sync_access_updated", entity_type="modset", entity_id=str(modset_id), actor=user, request=request, detail={"modset_name": modset.name})
     return JSONResponse(_status(db, access), headers=NO_CACHE)
 
 

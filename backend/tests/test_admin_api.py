@@ -2,12 +2,37 @@ from fastapi.testclient import TestClient
 from unittest.mock import patch
 
 from app import main as app_main
-from app.models import DiscordWebhook, User
+from app.models import AuditLog, DiscordWebhook, User
 from app.webhook_crypto import decrypt_webhook_url, is_encrypted_webhook_url
 from tests.support import ApiTestCase
 
 
 class AdminApiTestCase(ApiTestCase):
+    def test_deleting_a_modset_records_its_name(self):
+        with TestClient(app_main.app) as client:
+            self.login_admin(client)
+            mid = client.post("/modsets", json={"name": "Short lived"}).json()["id"]
+            self.assertEqual(client.delete(f"/modsets/{mid}").status_code, 200)
+            entry = next(row for row in client.get("/audit?category=modset").json() if row["action"] == "modset_deleted")
+            self.assertEqual(entry["detail"]["modset_name"], "Short lived")
+
+    def test_audit_categories_filter_all_entries_not_only_one_page(self):
+        with TestClient(app_main.app) as client:
+            self.login_admin(client)
+            with self.SessionLocal() as db:
+                for action, entity in [("group_deleted", "user"), ("group_created", "group"), ("sync_access_updated", "modset"),
+                                       ("modset_updated", "modset"), ("mod_create_failed", "mod")]:
+                    db.add(AuditLog(action=action, entity_type=entity))
+                db.commit()
+                db.add_all([AuditLog(action="logout", entity_type="auth") for _ in range(30)])
+                db.commit()
+            actions = lambda category: sorted(row["action"] for row in client.get(f"/audit?limit=25&category={category}").json())
+            self.assertEqual(actions("user"), ["group_created", "group_deleted"])
+            self.assertEqual(actions("modset"), ["modset_updated"])
+            self.assertEqual(actions("integration"), ["sync_access_updated"])
+            self.assertEqual(actions("failures"), ["mod_create_failed"])
+            self.assertEqual(client.get("/audit?category=nonsense").status_code, 422)
+
     def test_admin_user_creation_and_audit_log(self) -> None:
         with TestClient(app_main.app) as client:
             self.login_admin(client)

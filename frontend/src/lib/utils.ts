@@ -38,37 +38,41 @@ export function auditActionLabel(action: string) {
 export function auditFilterLabel(filter: AuditFilter) {
   if (filter === "auth") return "Auth";
   if (filter === "user") return "Users";
+  if (filter === "modset") return "Modsets";
   if (filter === "mod") return "Mods";
   if (filter === "integration") return "Integrations";
   if (filter === "failures") return "Failures";
   return "All";
 }
 
-export function filterAuditLogs(logs: AuditLog[], filter: AuditFilter) {
-  if (filter === "all") return logs;
-  if (filter === "failures") return logs.filter((entry) => auditSeverity(entry) === "failure");
-  if (filter === "integration") return logs.filter(entry => entry.entity_type === "integration" || entry.action.startsWith("sync_access_"));
-  return logs.filter((entry) => entry.entity_type === filter);
-}
-
 export function auditSeverity(entry: AuditLog) {
   return entry.action.includes("failed") || entry.action.includes("rate_limited") ? "failure" : "event";
 }
 
-export function auditEntityLine(entry: AuditLog) {
+export type AuditNames = Record<"modsets" | "users" | "groups", Map<number, string>>;
+
+export function auditEntityLine(entry: AuditLog, names: AuditNames) {
   const actor = entry.actor_username ?? "system";
-  const modName = entry.entity_type === "mod" && typeof entry.detail.mod_name === "string" ? entry.detail.mod_name : null;
-  if (entry.entity_type === "mod" && modName) {
-    return `${actor} · ${modName}${entry.entity_id ? ` - ${entry.entity_id}` : ""}`;
-  }
+  const text = (key: string) => typeof entry.detail[key] === "string" && entry.detail[key] ? String(entry.detail[key]) : null;
+  const id = entry.entity_id;
+  const subject = (kind: string, name: string | null | undefined) => `${actor} · ${kind}${name || id ? ` ${name || id}` : ""}`;
   if (entry.entity_type === "mod") {
-    return `${actor} · ${entry.entity_id ?? "unknown mod"}`;
+    const modName = text("mod_name");
+    return modName ? `${actor} · ${modName}${id ? ` - ${id}` : ""}` : `${actor} · ${id ?? "unknown mod"}`;
   }
-  const entityName = modName ? `${entry.entity_type} ${modName}` : entry.entity_type;
-  return `${actor} · ${entityName}${entry.entity_id ? ` ${entry.entity_id}` : ""}`;
+  // Older group events were stored with the entity type "user".
+  if (entry.action.startsWith("group_")) return subject("group", text("name"));
+  if (entry.entity_type === "integration") return subject("webhook", text("name"));
+  if (entry.entity_type === "modset") return subject("modset", text("modset_name") ?? names.modsets.get(Number(id)));
+  if (entry.entity_type === "user") return subject("user", text("username") ?? names.users.get(Number(id)));
+  if (entry.entity_type === "auth") {
+    const username = text("username");
+    return username && username !== actor ? `${actor} · sign-in ${username}` : `${actor} · sign-in`;
+  }
+  return subject(entry.entity_type, null);
 }
 
-export function auditDetailRows(detail: Record<string, unknown>) {
+export function auditDetailRows(detail: Record<string, unknown>, names: AuditNames) {
   const changes: { label: string; previous: string; current: string }[] = [];
   const represented = new Set<string>();
   if (typeof detail.old_role === "string" && typeof detail.new_role === "string" && detail.old_role !== detail.new_role) {
@@ -84,7 +88,7 @@ export function auditDetailRows(detail: Record<string, unknown>) {
     .filter(([key, value]) => !represented.has(key) && value !== null && value !== undefined && value !== ""
       && (!key.endsWith("_changed") || value !== false))
     .slice(0, 6)
-    .map(([key, value]) => ({ label: auditDetailLabel(key), value: auditDetailValue(value) }));
+    .map(([key, value]) => auditDetailField(key, value, names));
   return { changes, fields };
 }
 
@@ -129,6 +133,21 @@ export function modsetActivitySummary(entry: ModsetActivity) {
 
 function auditDetailLabel(value: string) {
   return value.replace(/_/g, " ");
+}
+
+function auditDetailField(key: string, value: unknown, names: AuditNames) {
+  const label = auditDetailLabel(key);
+  const nameOf = (map: Map<number, string>, id: unknown) => map.get(Number(id)) ?? `#${id}`;
+  if (key.endsWith("modset_id")) return { label: label.replace(/ id$/, ""), value: nameOf(names.modsets, value) };
+  if (Array.isArray(value)) {
+    if (value.length === 0) return { label: label.replace(/ ids$/, "s"), value: "None" };
+    if (key === "user_ids") return { label: "users", value: value.map(id => nameOf(names.users, id)).join(", ") };
+    if (key === "group_ids") return { label: "groups", value: value.map(id => nameOf(names.groups, id)).join(", ") };
+    if (key === "modset_ids") return { label: "modsets", value: value.map(id => nameOf(names.modsets, id)).join(", ") };
+    if (key === "mod_ids") return { label: "mods", value: `${value.length} mods` };
+    return { label, value: `${value.length} ${value.length === 1 ? "entry" : "entries"}` };
+  }
+  return { label, value: auditDetailValue(value) };
 }
 
 function auditDetailValue(value: unknown): string {

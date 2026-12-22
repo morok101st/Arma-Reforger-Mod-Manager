@@ -1,5 +1,5 @@
 from fastapi import Request
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog, User, ModSet
@@ -33,10 +33,27 @@ def record_audit(
         db.commit()
 
 
-def list_audit_logs(db: Session, limit: int = 100, offset: int = 0) -> list[AuditLogRead]:
+def _category_filter(category: str):
+    # Older group events were stored as "user" and sync events as "modset".
+    sync = AuditLog.action.startswith("sync_access_")
+    group = AuditLog.action.startswith("group_")
+    return {
+        "auth": AuditLog.entity_type == "auth",
+        "user": or_(AuditLog.entity_type.in_(("user", "group")), group),
+        "modset": (AuditLog.entity_type == "modset") & ~sync,
+        "mod": AuditLog.entity_type == "mod",
+        "integration": or_(AuditLog.entity_type == "integration", sync),
+        "failures": or_(AuditLog.action.contains("failed"), AuditLog.action.contains("rate_limited")),
+    }[category]
+
+
+def list_audit_logs(db: Session, limit: int = 100, offset: int = 0, category: str | None = None) -> list[AuditLogRead]:
     limit = max(1, min(limit, 500))
     offset = max(0, offset)
-    logs = db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).offset(offset).limit(limit)).all()
+    query = select(AuditLog)
+    if category:
+        query = query.where(_category_filter(category))
+    logs = db.scalars(query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc()).offset(offset).limit(limit)).all()
     return [AuditLogRead.model_validate(log) for log in logs]
 
 

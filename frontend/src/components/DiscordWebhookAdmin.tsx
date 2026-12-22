@@ -81,16 +81,6 @@ export function DiscordWebhookAdmin({
     setEditWebhookId(null);
   }
 
-  function renderSilentWarning(active: boolean, selectedIds: number[]) {
-    return active && selectedIds.length === 0 && <div className="danger-callout">
-      <TriangleAlert className="status-icon warn" size={20} />
-      <div>
-        <strong>No modsets selected</strong>
-        <span>This webhook is active but will never send update alerts.</span>
-      </div>
-    </div>;
-  }
-
   function renderModsetSelection(selectedIds: number[], setSelectedIds: React.Dispatch<React.SetStateAction<number[]>>) {
     return <div className="dialog-form webhook-modset-picker">
       <div className="webhook-modset-selection-header">
@@ -222,7 +212,6 @@ export function DiscordWebhookAdmin({
         <Dialog title="Add Discord webhook" initialFocusRef={createNameRef} onClose={closeCreate}>
           <form className="dialog-form" onSubmit={event => { handleCreate(event).catch(error => setFormError(message(error, "Could not add webhook."))); }}>
             {formError && <p className="error-box" role="alert">{formError}</p>}
-            {renderSilentWarning(createIsActive, createModsetIds)}
             <DialogTabs stableHeight label="Webhook settings" active={tab} onChange={setTab} tabs={[
               { key: "general", label: "General", content: <div className="dialog-form">
                 <label>
@@ -259,7 +248,6 @@ export function DiscordWebhookAdmin({
         <Dialog title={`Edit webhook ${editWebhook.name}`} onClose={() => setEditWebhookId(null)}>
           <form className="dialog-form" onSubmit={event => { handleEdit(event).catch(error => setFormError(message(error, "Could not save webhook."))); }}>
             {formError && <p className="error-box" role="alert">{formError}</p>}
-            {renderSilentWarning(editIsActive, editModsetIds)}
             <DialogTabs stableHeight focusActive label="Webhook settings" active={tab} onChange={setTab} tabs={[
               { key: "general", label: "General", content: <div className="dialog-form">
                 <label>
