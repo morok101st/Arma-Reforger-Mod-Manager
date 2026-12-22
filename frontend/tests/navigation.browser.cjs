@@ -308,7 +308,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await page.setViewportSize({ width: 1440, height: 900 });
       await start("?modset=1");
       const selector = page.getByRole("combobox", { name: "Active modset" });
-      const exportButton = page.getByRole("button", { name: "Export Modset" });
+      const exportButton = page.getByRole("button", { name: "Export modset" });
       const addButton = page.getByRole("button", { name: "Add mod" });
       const reviewButton = page.getByRole("button", { name: "Review updates" });
       await reviewButton.waitFor();
@@ -906,8 +906,28 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       const dialog = page.getByRole("dialog", { name: "Review updates" });
       await dialog.getByText("1 inherited update is managed in the parent modset.").waitFor();
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: "Export Modset" }).click();
+      await page.getByRole("button", { name: "Export modset" }).click();
       await page.getByRole("status").filter({ hasText: "Operations exported with 2 mods. 1 without an installed version was left out." }).waitFor();
+    });
+    await test("add mod reads the ID from a Workshop address and the mod search clears", async ({ page, start }) => {
+      await start("?modset=1");
+      await page.getByRole("button", { name: "Add mod" }).click();
+      const input = page.getByRole("dialog", { name: "Add mod" }).getByLabel("Workshop ID");
+      await input.fill("https://reforger.armaplatform.com/workshop/672B195EAD3036D4-SomeMod");
+      assert.equal(await input.inputValue(), "672B195EAD3036D4");
+      await page.keyboard.press("Escape");
+      const search = page.getByLabel("Search mods");
+      await search.fill("zzz");
+      await search.press("Escape");
+      assert.equal(await search.inputValue(), "");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Open mod list" }).click();
+      await search.fill("zzz");
+      await search.press("Escape");
+      assert.equal(await search.inputValue(), "");
+      assert.equal(await search.isVisible(), true);
+      await search.press("Escape");
+      await search.waitFor({ state: "hidden" });
     });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
@@ -1140,7 +1160,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.getByRole("button", { name: "Remove mod", exact: true }).click();
       await p
         .getByRole("dialog")
-        .getByRole("button", { name: "Delete", exact: true })
+        .getByRole("button", { name: "Remove", exact: true })
         .click();
       await p.getByRole("heading", { name: "Overview", exact: true }).waitFor();
       assert.equal(new URL(p.url()).searchParams.has("mod"), false);
@@ -1186,7 +1206,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.getByRole("button", { name: "Remove mod", exact: true }).click();
       await p
         .getByRole("dialog")
-        .getByRole("button", { name: "Delete", exact: true })
+        .getByRole("button", { name: "Remove", exact: true })
         .click();
       await p.waitForTimeout(100);
       await p.goBack();

@@ -12,7 +12,7 @@ See the [desktop and mobile examples](screenshots.md#armm-version-and-release-up
 
 ## Workspace and version health
 
-Select **Workspace**, then choose the **Active modset**. The toolbar owns **Export Modset** and **Add mod**. **Add mod** takes a Workshop ID that is not yet in the modset and checks it against the Workshop before saving; set or change the installed version in the mod view. On desktop the left browser contains search, the **Show filters** control, **Back to overview** and tracked mods. The filter panel offers a status **Filter** and **Sort by** options **Updates first** and **Name**. On smaller screens, use **Open mod list** to open the drawer; selecting a mod, Escape, the close button or the backdrop closes it.
+Select **Workspace**, then choose the **Active modset**. The toolbar owns **Export modset** and **Add mod**. **Add mod** takes a Workshop ID, or a pasted Workshop address, that is not yet in the modset and checks it against the Workshop before saving; set or change the installed version in the mod view. On desktop the left browser contains search, the **Show filters** control, **Back to overview** and tracked mods. The filter panel offers a status **Filter** and **Sort by** options **Updates first** and **Name**. On smaller screens, use **Open mod list** to open the drawer; selecting a mod, Escape, the close button or the backdrop closes it.
 
 The Overview shows counts, the automatic schedule, Version health, Needs attention and Recently checked. Select a Version health category to filter the mod browser; this clears search and opens the mobile browser when needed.
 
@@ -27,7 +27,7 @@ Versions are normalized (including a leading v), compared as parsed versions whe
 
 ### Reviewing mod updates
 
-**Development feature.** In Overview, **Review updates** appears next to **Export Modset** when you can edit the active modset and at least one installed mod has a newer known version that can be changed there.
+**Development feature.** In Overview, **Review updates** appears next to **Export modset** when you can edit the active modset and at least one installed mod has a newer known version that can be changed there.
 
 1. Open **Review updates** to compare each installed version with its target version.
 2. Leave the updates you want selected. Clear individual checkboxes or use **Deselect all** and pick the mods you want.

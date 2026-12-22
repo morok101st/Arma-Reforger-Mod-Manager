@@ -100,7 +100,14 @@ export function Sidebar({
         <button ref={filterToggle} className="icon-button" type="button" aria-label="Show filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={18} /></button>
       </div>
     </div>
-    <label className="mod-search">Search mods<input value={searchQuery} onChange={event => onSearchChange(event.target.value)} placeholder="Name or Workshop ID" /></label>
+    <label className="mod-search">Search mods<input type="search" value={searchQuery} onChange={event => onSearchChange(event.target.value)} placeholder="Name or Workshop ID"
+      onKeyDown={event => {
+        // Escape clears the search first; a second Escape closes the drawer.
+        if (event.key !== "Escape" || !searchQuery) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onSearchChange("");
+      }} /></label>
     {isChildModset && <label className="checkbox-row child-mods-first" title="Show this child modset’s own mods before inherited parent mods. Sort by applies within each group."><input type="checkbox" checked={childModsFirst} onChange={event => onChildModsFirstChange(event.target.checked)} />Child mods first</label>}
     <div className={`browser-filters ${filtersOpen ? "expanded" : ""}`}>
       <div className="filter-row">

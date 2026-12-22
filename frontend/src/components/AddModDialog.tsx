@@ -5,6 +5,11 @@ import { ResourceStatus } from "./ResourceStatus";
 import type { Modset } from "../types";
 import { CustomSelect, Dialog } from "./common";
 
+// A pasted Workshop address stands for the ID in it.
+function workshopId(value: string) {
+  return value.match(/\/workshop\/([0-9A-Fa-f]{16})/)?.[1] ?? value;
+}
+
 export function AddModDialog({
   modsetsLoad,
   loading,
@@ -22,6 +27,7 @@ export function AddModDialog({
 }) {
   const [error, setError] = React.useState<string | null>(null);
   const [modId, setModId] = React.useState("");
+  const [adding, setAdding] = React.useState(false);
   const [targetModsetId, setTargetModsetId] = React.useState<number>(() =>
     modsets.some(modset => modset.id === activeModsetId) ? activeModsetId! : modsets[0]?.id ?? 0);
 
@@ -34,11 +40,14 @@ export function AddModDialog({
     event.preventDefault();
     if (!modsetsLoad.loaded || modsetsLoad.error || !modsets.some(modset => modset.id === targetModsetId)) return;
     setError(null);
+    setAdding(true);
     try {
       await onSubmit(modId, targetModsetId);
       setModId("");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not add mod. Check the Workshop ID and try again.");
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -50,7 +59,7 @@ export function AddModDialog({
         <ResourceStatus state={modsetsLoad} label="target modsets" />
         <label>
           Workshop ID
-          <input ref={workshopIdRef} disabled={loading} value={modId} onChange={(event) => setModId(event.target.value)} placeholder="Insert ModId" />
+          <input ref={workshopIdRef} disabled={loading} value={modId} onChange={(event) => setModId(workshopId(event.target.value))} placeholder="Insert ModId or Workshop URL" />
         </label>
         <label>
           Modset
@@ -69,7 +78,7 @@ export function AddModDialog({
             Cancel
           </button>
           <button className="primary-button compact" disabled={loading || !modsetsLoad.loaded || Boolean(modsetsLoad.error) || !modId.trim() || !targetModsetId}>
-            Add
+            {adding ? "Adding…" : "Add"}
           </button>
         </div>
       </form>

@@ -6,7 +6,7 @@ All captures use **fictional demonstration data**. The Workspace overview and Re
 
 ![Dark workspace overview with Version health and mod browser](images/workspace-dark.png)
 
-Global navigation, the active-modset toolbar and four Version health categories. **Review updates** appears beside **Export Modset** when there are eligible updates. Export order and modset activity remain collapsible below the overview.
+Global navigation, the active-modset toolbar and four Version health categories. **Review updates** appears beside **Export modset** when there are eligible updates. Export order and modset activity remain collapsible below the overview.
 
 ### Reviewing mod updates
 
