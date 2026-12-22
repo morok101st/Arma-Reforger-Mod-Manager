@@ -1,6 +1,6 @@
 # User guide
 
-This guide describes the **1.1.3** interface. See the [release notes](releases/1.1.3.md). Screenshots use fictional [demonstration data](screenshots.md).
+This guide describes the **1.1.4** interface. See the [release notes](releases/1.1.4.md). Screenshots use fictional [demonstration data](screenshots.md).
 
 ## ARMM version and release updates
 
