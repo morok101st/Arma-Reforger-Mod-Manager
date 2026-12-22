@@ -2058,6 +2058,8 @@ button, input, textarea, .custom-select-trigger, .action-link {
 }
 button:disabled, input:disabled, textarea:disabled { cursor: not-allowed; }
 input, .custom-select-trigger { min-height: var(--control-height); }
+/* Field values stay regular so they do not inherit the bold label and placeholders do not read as entries. */
+input, textarea, .custom-select-trigger { font-size: 15px; font-weight: 400; }
 input:hover:not(:disabled) { border-color: var(--md-sys-color-outline); }
 h4 { margin: 0; font-size: 15px; font-weight: 600; }
 p { line-height: 1.55; }
@@ -2585,6 +2587,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .modset-more summary:hover { background: var(--md-sys-color-surface-hover); }
 
 .modset-more > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 22; width: 190px; padding: 8px; }
+.modset-more[data-placement="up"] > div { top: auto; bottom: calc(100% + 6px); }
 .account-menu > div,
 .modset-more > div,
 .select-popup {
@@ -2603,12 +2606,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .mobile-cell-label { display: none; }
 .modsets-empty { display: grid; justify-items: start; gap: 12px; padding-block: 32px; }
 .modsets-empty p { margin: 0; }
-.modset-permission-editor { border: 0; padding: 16px 0 0; margin: 0; min-width: 0; display: grid; gap: 12px; border-top: 1px solid var(--md-sys-color-outline-variant); }
-.modset-permission-editor legend { padding: 0 8px 0 0; font-size: 16px; font-weight: 600; }
 .permission-list { display: grid; }
 .permission-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px; align-items: center; gap: 16px; padding-block: 10px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
 .permission-row > span { overflow-wrap: anywhere; font-weight: 500; }
-.modset-permission-editor .muted { max-width: 60ch; }
 @media (max-width: 1100px) {
   .modsets-table thead { display: none; }
   .modsets-table, .modsets-table tbody { display: block; }
@@ -3132,6 +3132,19 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 }
 .parent-change-wizard > .sync-wizard-content { grid-row: 2; }
 .parent-change-wizard > .dialog-actions { grid-row: 3; }
+.parent-change-wizard .sync-wizard-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dialog-tabs { display: flex; gap: var(--space-5); border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+.dialog-tabs button { min-height: 36px; margin-bottom: -1px; padding: 4px 2px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--md-sys-color-on-surface-variant); font: inherit; font-weight: 600; cursor: pointer; }
+.dialog-tabs button:hover { color: var(--md-sys-color-on-surface); border-bottom-color: var(--md-sys-color-outline); }
+.dialog-tabs button[aria-selected="true"] { border-bottom-color: var(--md-sys-color-primary); color: var(--md-sys-color-on-surface); }
+.modset-tab-fields { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.modset-tab-fields > p { margin: 0; }
+.modset-tab-fields > ul { margin: 0; padding-left: 24px; overflow-wrap: anywhere; }
+.modset-tab-fields .muted { max-width: 60ch; }
+@media (pointer: coarse) { .dialog-tabs button { min-height: 44px; } }
+.parent-change-wizard .sync-wizard-content > p { margin: 0; }
+.parent-change-wizard .checkbox-row input[type="checkbox"] { flex-shrink: 0; }
+.parent-change-wizard .wizard-confirm-hint { margin: 0; margin-inline-end: auto; }
 .sync-wizard-content {
   display: grid;
   align-content: start;
@@ -3143,15 +3156,11 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
   padding: 4px;
   margin: -4px;
 }
-.dialog-panel .sync-wizard > .dialog-actions {
-  flex-direction: row;
-  align-items: flex-end;
-  min-height: calc(var(--space-4) + 46px);
-}
-@media (max-width: 600px) {
-  .dialog-panel :is(.sync-wizard, .parent-change-wizard) > .dialog-actions > button:is(.primary-button, .secondary-button) {
-    width: auto;
-    padding-inline: 8px;
+@media (min-width: 601px) {
+  .dialog-panel .sync-wizard > .dialog-actions {
+    flex-direction: row;
+    align-items: flex-end;
+    min-height: calc(var(--space-4) + 46px);
   }
 }
 .sync-wizard h3, .parent-change-wizard h3 { margin: 0; font-size: 20px; }

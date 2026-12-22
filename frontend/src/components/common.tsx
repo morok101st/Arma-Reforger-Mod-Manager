@@ -15,6 +15,15 @@ export function RowActions({ label, children }: { label: string; children: React
     menu.open = false;
   }
 
+  function place(menu: HTMLDetailsElement) {
+    const list = menu.querySelector<HTMLElement>(":scope > div");
+    if (!list) return;
+    delete menu.dataset.placement;
+    const trigger = menu.getBoundingClientRect();
+    const below = window.innerHeight - trigger.bottom;
+    if (list.getBoundingClientRect().bottom > window.innerHeight && trigger.top > below) menu.dataset.placement = "up";
+  }
+
   return <div className="modset-actions row-action-menu">
     <details className="modset-more"
       onClick={event => {
@@ -26,7 +35,13 @@ export function RowActions({ label, children }: { label: string; children: React
           close(event.currentTarget);
         }
       }}>
-      <summary aria-label={label} title="More actions"><MoreHorizontal size={18} aria-hidden="true" /></summary>
+      <summary aria-label={label} title="More actions" onClick={event => {
+        // Open here rather than natively, so the menu can be measured before it is painted.
+        event.preventDefault();
+        const menu = event.currentTarget.parentElement as HTMLDetailsElement;
+        menu.open = !menu.open;
+        if (menu.open) place(menu);
+      }}><MoreHorizontal size={18} aria-hidden="true" /></summary>
       <div>{children}</div>
     </details>
   </div>;
@@ -79,6 +94,16 @@ export function Dialog({ title, children, onClose, initialFocusRef }: {
       </section>
     </dialog>
   );
+}
+
+export function ParentAccessNotice({ parentName }: { parentName: string | null | undefined }) {
+  return <div className="danger-callout">
+    <TriangleAlert className="status-icon warn" size={20} />
+    <div>
+      <strong>Users need read access to the parent</strong>
+      <span>Without read access to {parentName ?? "the parent modset"}, this modset is blocked for them.</span>
+    </div>
+  </div>;
 }
 
 export function StatusIcon({ status }: { status: ModStatus }) {
