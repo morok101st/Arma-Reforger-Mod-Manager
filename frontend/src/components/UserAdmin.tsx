@@ -84,10 +84,13 @@ export function UserAdmin({
 }) {
   const effectiveSection = currentUser.role === "admin" ? section : "account";
   const createNameRef = React.useRef<HTMLInputElement>(null);
+  const currentPasswordRef = React.useRef<HTMLInputElement>(null);
+  const [showPasswordDialog, setShowPasswordDialog] = React.useState(false);
   const [userSearch, setUserSearch] = React.useState("");
   const [formError, setFormError] = React.useState<string | null>(null);
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newOwnPassword, setNewOwnPassword] = React.useState("");
+  const [repeatedPassword, setRepeatedPassword] = React.useState("");
   const [newUsername, setNewUsername] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [newRole, setNewRole] = React.useState<UserRole>("user");
@@ -137,9 +140,19 @@ export function UserAdmin({
   async function handleOwnPasswordChange(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
+    if (repeatedPassword !== newOwnPassword) { setFormError("The new passwords do not match."); return; }
     await changeOwnPassword(currentPassword, newOwnPassword);
     setCurrentPassword("");
     setNewOwnPassword("");
+    setRepeatedPassword("");
+  }
+
+  function closePasswordDialog() {
+    setShowPasswordDialog(false);
+    setCurrentPassword("");
+    setNewOwnPassword("");
+    setRepeatedPassword("");
+    setFormError(null);
   }
 
   async function handleCreateUser(event: React.FormEvent) {
@@ -211,34 +224,39 @@ export function UserAdmin({
         </div>
 
         {currentUser.has_local_password ? (
-          <form className="user-form session-form" onSubmit={event => { handleOwnPasswordChange(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not change password.")); }}>
+          <div className="content-section">
             <h2 className="section-title">Password</h2>
-            <label>
-              Current password
-              <input value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} type="password" autoComplete="current-password" />
-            </label>
-            <label>
-              New password
-              <input
-                value={newOwnPassword}
-                onChange={(event) => setNewOwnPassword(event.target.value)}
-                type="password"
-                autoComplete="new-password"
-                placeholder="at least 12 characters"
-              />
-            </label>
-            <button className="primary-button compact" disabled={loading || !currentPassword || newOwnPassword.length < 12}>
-              <Save size={18} />
+            <button className="secondary-button compact account-password-button" type="button" onClick={() => { setFormError(null); setShowPasswordDialog(true); }}>
               Change password
             </button>
-          </form>
+          </div>
         ) : (
           <div className="content-section">
             <h2 className="section-title">Password</h2>
             <p className="muted">This account signs in through OIDC and has no local ARMM password.</p>
           </div>
         )}
-        {formError && <p className="error-box" role="alert">{formError}</p>}
+        {showPasswordDialog && <Dialog title="Change password" initialFocusRef={currentPasswordRef} onClose={closePasswordDialog}>
+          <form className="dialog-form" onSubmit={event => { handleOwnPasswordChange(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not change password.")); }}>
+            <label>
+              Current password
+              <input ref={currentPasswordRef} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} type="password" autoComplete="current-password" />
+            </label>
+            <label>
+              New password
+              <input value={newOwnPassword} onChange={(event) => setNewOwnPassword(event.target.value)} type="password" autoComplete="new-password" placeholder="at least 12 characters" />
+            </label>
+            <label>
+              Repeat new password
+              <input value={repeatedPassword} onChange={(event) => setRepeatedPassword(event.target.value)} type="password" autoComplete="new-password" />
+            </label>
+            {formError && <p className="error-box" role="alert">{formError}</p>}
+            <div className="dialog-actions">
+              <button className="secondary-button compact" type="button" onClick={closePasswordDialog}>Cancel</button>
+              <button className="primary-button compact" disabled={loading || !currentPassword || newOwnPassword.length < 12 || !repeatedPassword}>Change password</button>
+            </div>
+          </form>
+        </Dialog>}
       </section>}
 
       {currentUser.role === "admin" && (

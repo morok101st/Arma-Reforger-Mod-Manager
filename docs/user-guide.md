@@ -86,7 +86,7 @@ Administrators open **Administration** and choose **Users**, **Groups**, **Disco
 
 Use **Groups** to manage members and see which modsets grant the group **Read** or **Write**. Use **Discord** to select webhook modset scopes. Expand an **Audit log** row to see stored event details, including before/after role or status values where available. Empty scope on creation defaults to all current modsets; a future private copy is not added automatically. Update alerts remain limited to scheduled runs at 10:00 and 19:00 in the configured timezone; the explicit webhook test action sends a test message.
 
-The account menu contains theme switching, **Account settings** and **Sign out**. Regular users see **Settings** rather than administrator tools. OIDC sign-out clears the ARMM cookie only; it does not end the provider session.
+The account menu contains theme switching, **Account settings** and **Sign out**. Changing your own password asks for the new one twice and returns to the sign-in page; a failed OIDC sign-in returns there with a message. Regular users see **Settings** rather than administrator tools. OIDC sign-out clears the ARMM cookie only; it does not end the provider session.
 
 ## Links, keyboard access and recovery
 

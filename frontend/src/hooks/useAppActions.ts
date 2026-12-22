@@ -24,6 +24,7 @@ export function useAppActions({
     logout: () => Promise<void>;
     setAuthChecked: (value: boolean) => void;
     setAuthUser: (value: any) => void;
+    passwordChanged: () => void;
     setLoginError: (value: string | null) => void;
   };
   admin: {
@@ -70,7 +71,7 @@ export function useAppActions({
           async () => {
             await auth.login(username.trim(), password);
           },
-          { clearError: false, rethrow: true },
+          { rethrow: true, reportError: false },
         )
         .catch((err) => {
           auth.setLoginError(err instanceof Error ? err.message : "Unknown error.");
@@ -90,9 +91,9 @@ export function useAppActions({
       await action.run(
         async () => {
           await auth.api.changeOwnPassword(currentPassword, newOwnPassword);
-          auth.setAuthUser(null);
+          auth.passwordChanged();
         },
-        { rethrow: true },
+        { rethrow: true, reportError: false },
       );
     },
     [action, admin, auth],

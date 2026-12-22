@@ -929,6 +929,25 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await search.press("Escape");
       await search.waitFor({ state: "hidden" });
     });
+    await test("password change and sign-in say what happened", async ({ page, start }) => {
+      await page.route("**/api/auth/password", (route) => route.fulfill({ json: {} }));
+      await start("?view=account");
+      assert.equal(await page.getByLabel("Current password").count(), 0);
+      await page.getByRole("button", { name: "Change password" }).click();
+      const dialog = page.getByRole("dialog", { name: "Change password" });
+      const submit = dialog.getByRole("button", { name: "Change password" });
+      assert.equal(await page.getByLabel("Current password").evaluate((node) => node === document.activeElement), true);
+      await page.getByLabel("Current password").fill("old-password-123");
+      await page.getByLabel("New password", { exact: true }).fill("new-password-123");
+      await page.getByLabel("Repeat new password").fill("new-password-124");
+      await submit.click();
+      await page.getByText("The new passwords do not match.").waitFor();
+      assert.equal(await page.getByRole("alert").count(), 1);
+      await page.getByLabel("Repeat new password").fill("new-password-123");
+      await submit.click();
+      await page.getByRole("status").filter({ hasText: "Password changed. Sign in with your new password." }).waitFor();
+      assert.equal(await page.getByLabel("Username").evaluate((node) => node === document.activeElement), true);
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],

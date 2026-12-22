@@ -716,12 +716,8 @@ button:disabled {
   grid-template-columns: minmax(180px, 1fr) minmax(220px, 1fr) minmax(140px, 180px) auto;
 }
 
-.session-form {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(140px, 180px);
-}
-
-.session-form label {
-  min-width: 0;
+.account-password-button {
+  justify-self: start;
 }
 
 .user-list {
@@ -936,23 +932,10 @@ button:disabled {
   .metrics.session-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .session-form {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .session-form .primary-button {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
 }
 
 @container (max-width: 520px) {
   .metrics.session-metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .session-form {
     grid-template-columns: 1fr;
   }
 }
@@ -2567,8 +2550,6 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   background: var(--md-sys-color-surface);
 }
 .account-workspace .info > span { text-transform: none; font-size: 13px; }
-.account-workspace .session-form { align-items: end; padding-top: 8px; }
-.account-workspace .session-form h2 { grid-column: 1 / -1; }
 .admin-content .audit-list { gap: 0; }
 .admin-content .audit-filters button:hover:not(.active) { background: var(--md-sys-color-surface-hover); }
 .admin-content .audit-filters { gap: 8px; }
@@ -2609,7 +2590,6 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   .admin-content .section-title-row { align-items: stretch; flex-direction: column; gap: 16px; }
   .admin-content .section-title-row > button { width: 100%; }
   .admin-content .user-row > button { width: 100%; min-height: 44px; }
-  .admin-content .session-form { grid-template-columns: 1fr; }
   .account-workspace .metrics.session-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-content .dialog-actions { flex-direction: column; align-items: stretch; }
   .admin-content .dialog-actions button { min-height: 44px; width: 100%; }

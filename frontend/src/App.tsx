@@ -156,6 +156,7 @@ export function App() {
           oidcEnabled={auth.authConfig.oidc_enabled}
           oidcLoginUrl={auth.api.oidcLoginUrl}
           loginError={auth.loginError}
+          notice={auth.loginNotice}
           loading={actions.loading}
           onSubmit={actions.login}
         />
