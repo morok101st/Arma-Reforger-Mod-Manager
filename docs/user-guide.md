@@ -27,7 +27,7 @@ Versions are normalized (including a leading v), compared as parsed versions whe
 
 ### Reviewing mod updates
 
-**Development feature.** In Overview, **Review updates** appears next to **Export modset** when you can edit the active modset and at least one installed mod has a newer known version that can be changed there.
+In Overview, **Review updates** appears next to **Export modset** when you can edit the active modset and at least one installed mod has a newer known version that can be changed there.
 
 1. Open **Review updates** to compare each installed version with its target version.
 2. Leave the updates you want selected. Clear individual checkboxes or use **Deselect all** and pick the mods you want.
@@ -84,7 +84,7 @@ Administrators open **Administration → Sync access → Create sync access** an
 
 Administrators open **Administration** and choose **Users**, **Groups**, **Discord**, **Sync access** or **Audit log**. The Users page supports search by username. In the user editor, changed role, enabled state, memberships and an optional password save in one transaction. Failure keeps the draft for correction; it does not leave half-applied account changes. A password/role/status change invalidates existing sessions as applicable; membership changes are enforced on subsequent requests.
 
-Use **Groups** to manage members and see which modsets grant the group **Read** or **Write**. Use **Discord** to select webhook modset scopes. Expand an **Audit log** row to see stored event details, including before/after role or status values where available. Empty scope on creation defaults to all current modsets; a future private copy is not added automatically. Update alerts remain limited to scheduled runs at 10:00 and 19:00 in the configured timezone; the explicit webhook test action sends a test message.
+Use **Groups** to manage members and see which modsets grant the group **Read** or **Write**. Use **Discord** to select webhook modset scopes. Filter the **Audit log** by category across all pages. Entries show mod and modset names when available. Expand a row to see stored event details, including before/after role or status values where available. Empty scope on creation defaults to all current modsets; a future private copy is not added automatically. Update alerts remain limited to scheduled runs at 10:00 and 19:00 in the configured timezone; the explicit webhook test action sends a test message.
 
 The account menu contains theme switching, **Account settings** and **Sign out**. Changing your own password asks for the new one twice and returns to the sign-in page; a failed OIDC sign-in returns there with a message. Regular users see **Settings** rather than administrator tools. OIDC sign-out clears the ARMM cookie only; it does not end the provider session.
 
