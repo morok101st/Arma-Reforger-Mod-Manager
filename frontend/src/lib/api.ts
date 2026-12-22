@@ -151,8 +151,8 @@ export function createApiClient(onUnauthorized?: () => void) {
       const response = await request(withModset("/mods", modsetId));
       return readJsonOrThrow<Mod[]>(response, "Could not load mod list.");
     },
-    async createMod(id: string, currentVersion: string | null, modsetId?: number | null) {
-      const response = await request(withModset("/mods", modsetId), { method: "POST", json: { id, current_version: currentVersion } });
+    async createMod(id: string, modsetId?: number | null) {
+      const response = await request(withModset("/mods", modsetId), { method: "POST", json: { id } });
       return readJsonOrThrow<Mod>(response, "Could not add mod.");
     },
     async listRefreshJobs(modsetId: number) {

@@ -12,8 +12,11 @@ export function versionUpdateCandidates(mods: Mod[]): Candidate[] {
     : []).sort((left, right) => left.name.localeCompare(right.name));
 }
 
-export function ReviewUpdatesDialog({ modsetName, initialCandidates, onClose, onApply, onReload }: {
+export function ReviewUpdatesDialog({ modsetName, parentName, inheritedCount, childCount, initialCandidates, onClose, onApply, onReload }: {
   modsetName: string;
+  parentName?: string | null;
+  inheritedCount: number;
+  childCount: number;
   initialCandidates: Candidate[];
   onClose: () => void;
   onApply: (selection: ModVersionSelection[]) => Promise<{ updated: number } | null>;
@@ -50,6 +53,8 @@ export function ReviewUpdatesDialog({ modsetName, initialCandidates, onClose, on
   return <Dialog title="Review updates" onClose={() => { if (!busy) onClose(); }}>
     <form className="dialog-form review-updates-form" onSubmit={submit}>
       <p className="muted">{modsetName}</p>
+      {childCount > 0 && <p className="muted">This is a parent modset. New versions also apply to {childCount} {childCount === 1 ? "child modset" : "child modsets"}.</p>}
+      {inheritedCount > 0 && <p className="muted">{inheritedCount} inherited {inheritedCount === 1 ? "update is" : "updates are"} managed in {parentName ?? "the parent modset"}.</p>}
       {candidates.length > 0 ? <>
         <button className="secondary-button compact" type="button" disabled={busy}
           onClick={() => setSelected(selected.size === candidates.length ? new Set() : new Set(candidates.map(mod => mod.id)))}>

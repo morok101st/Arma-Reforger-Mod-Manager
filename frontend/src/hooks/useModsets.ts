@@ -19,6 +19,7 @@ export function useModsets({
     deleteModset: (modsetId: number) => Promise<AuthUser>;
     activateModset: (modsetId: number) => Promise<AuthUser>;
     exportModset: (modsetId: number) => Promise<ModsetExport>;
+    listMods: (modsetId?: number | null) => Promise<{ current_version?: string | null }[]>;
   };
   authUser: AuthUser | null;
   setAuthUser: (value: AuthUser | null) => void;
@@ -101,5 +102,6 @@ export function useModsets({
     duplicateModset,
     deleteModset,
     exportModset: api.exportModset,
+    listModsetMods: api.listMods,
   };
 }

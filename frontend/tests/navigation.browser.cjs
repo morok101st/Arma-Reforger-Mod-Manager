@@ -892,6 +892,23 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await card.getByText("Rejected for test").waitFor();
       assert.equal(await page.getByText("Rejected for test").count(), 1);
     });
+    await test("export and review say what they leave out", async ({ page, start }) => {
+      const base = { latest_version: "2.0", dependencies: [], dependents: [], versions: [], blocking_dependents: [], core_dependents: [], source_url: null, load_order: 500 };
+      const rows = [
+        { ...base, id: "OWN", name: "Own mod", current_version: "1.0", status: "UPDATE_AVAILABLE" },
+        { ...base, id: "INH", name: "Inherited mod", current_version: "1.0", status: "UPDATE_AVAILABLE", parent_modset_id: 2, parent_modset_name: "Reserve" },
+        { ...base, id: "NONE", name: "Uninstalled mod", current_version: null, status: "NOT_INSTALLED" },
+      ];
+      await page.route("**/api/mods?**", (route) => route.request().method() === "GET" ? route.fulfill({ json: rows }) : route.fallback());
+      await page.route("**/api/modsets/1/export", (route) => route.fulfill({ json: [{ modId: "OWN", name: "Own mod", version: "1.0" }, { modId: "INH", name: "Inherited mod", version: "1.0" }] }));
+      await start("?modset=1");
+      await page.getByRole("button", { name: "Review updates" }).click();
+      const dialog = page.getByRole("dialog", { name: "Review updates" });
+      await dialog.getByText("1 inherited update is managed in the parent modset.").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Export Modset" }).click();
+      await page.getByRole("status").filter({ hasText: "Operations exported with 2 mods. 1 without an installed version was left out." }).waitFor();
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],

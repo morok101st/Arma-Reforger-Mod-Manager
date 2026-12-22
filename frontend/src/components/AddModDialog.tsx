@@ -18,11 +18,10 @@ export function AddModDialog({
   modsets: Modset[];
   activeModsetId: number | null;
   onClose: () => void;
-  onSubmit: (modId: string, currentVersion: string | null, modsetId: number) => Promise<void>;
+  onSubmit: (modId: string, modsetId: number) => Promise<void>;
 }) {
   const [error, setError] = React.useState<string | null>(null);
   const [modId, setModId] = React.useState("");
-  const [currentVersion, setCurrentVersion] = React.useState("");
   const [targetModsetId, setTargetModsetId] = React.useState<number>(() =>
     modsets.some(modset => modset.id === activeModsetId) ? activeModsetId! : modsets[0]?.id ?? 0);
 
@@ -36,9 +35,8 @@ export function AddModDialog({
     if (!modsetsLoad.loaded || modsetsLoad.error || !modsets.some(modset => modset.id === targetModsetId)) return;
     setError(null);
     try {
-      await onSubmit(modId, currentVersion.trim() || null, targetModsetId);
+      await onSubmit(modId, targetModsetId);
       setModId("");
-      setCurrentVersion("");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not add mod. Check the Workshop ID and try again.");
     }
@@ -52,11 +50,7 @@ export function AddModDialog({
         <ResourceStatus state={modsetsLoad} label="target modsets" />
         <label>
           Workshop ID
-          <input ref={workshopIdRef} disabled={loading} value={modId} onChange={(event) => setModId(event.target.value)} placeholder="672B195EAD3036D4" />
-        </label>
-        <label>
-          Installed version
-          <input disabled={loading} value={currentVersion} onChange={(event) => setCurrentVersion(event.target.value)} placeholder="optional" />
+          <input ref={workshopIdRef} disabled={loading} value={modId} onChange={(event) => setModId(event.target.value)} placeholder="Insert ModId" />
         </label>
         <label>
           Modset
@@ -68,7 +62,7 @@ export function AddModDialog({
             ariaLabel="Target modset"
           />
         </label>
-        {Boolean(modsets.find(set => set.id === targetModsetId)?.child_modsets_count) && <p className="muted">This is a parent modset. Adding a mod also adds it to its child modsets and makes this installed version binding, replacing any local version of the same mod.</p>}
+        {Boolean(modsets.find(set => set.id === targetModsetId)?.child_modsets_count) && <p className="muted">This is a parent modset. The mod is also added to its child modsets with no installed version, replacing their own version of it until you set one here.</p>}
         {error && <p className="error-box" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button className="secondary-button compact" onClick={onClose} type="button">

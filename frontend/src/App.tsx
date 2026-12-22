@@ -40,7 +40,8 @@ export function App() {
   const [reviewModsetId, setReviewModsetId] = React.useState<number | null>(null);
   const [updateNotice, setUpdateNotice] = React.useState<{ modsetId: number; count: number } | null>(null);
   const updateCandidates = React.useMemo(() => versionUpdateCandidates(mods.mods), [mods.mods]);
-  React.useEffect(() => { setReviewModsetId(null); setUpdateNotice(null); }, [view.route]);
+  const { clearExportNotice } = actions;
+  React.useEffect(() => { setReviewModsetId(null); setUpdateNotice(null); clearExportNotice(); }, [view.route, clearExportNotice]);
   React.useEffect(() => {
     function dismissMenus(event: MouseEvent) {
       const target = event.target;
@@ -247,6 +248,9 @@ export function App() {
         </header>}
         {view.showDashboard && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
           modsetName={activeModset.name}
+          parentName={activeModset.parent_modset_name}
+          inheritedCount={mods.mods.filter(mod => mod.status === "UPDATE_AVAILABLE" && mod.parent_modset_id).length}
+          childCount={activeModset.child_modsets_count ?? 0}
           initialCandidates={updateCandidates}
           onClose={() => setReviewModsetId(null)}
           onReload={() => mods.loadMods(true)}
@@ -261,6 +265,7 @@ export function App() {
         />}
         {view.showDashboard && updateNotice && updateNotice.modsetId === activeModset?.id &&
           <p className="muted" role="status">{updateNotice.count === 1 ? "1 mod updated." : `${updateNotice.count} mods updated.`}</p>}
+        {actions.exportNotice && !view.showUserAdmin && <p className="muted" role="status">{actions.exportNotice}</p>}
         {actions.error && !view.showModsetAdmin && !view.showUserAdmin && <p className="error-box" role="alert">{actions.error}</p>}
         {!view.showModsetAdmin && !view.showUserAdmin && <ResourceStatus state={modsets.loadState} label="modsets" />}
         {routeError ? <div className="placeholder" role="alert"><h1 className="view-title">Page unavailable</h1><p>{routeError}</p>

@@ -12,7 +12,7 @@ See the [desktop and mobile examples](screenshots.md#armm-version-and-release-up
 
 ## Workspace and version health
 
-Select **Workspace**, then choose the **Active modset**. The toolbar owns **Export Modset** and **Add mod**. **Add mod** takes a Workshop ID that is not yet in the modset and checks it against the Workshop before saving; change the version of a listed mod in its mod view. On desktop the left browser contains search, the **Show filters** control, **Back to overview** and tracked mods. The filter panel offers a status **Filter** and **Sort by** options **Updates first** and **Name**. On smaller screens, use **Open mod list** to open the drawer; selecting a mod, Escape, the close button or the backdrop closes it.
+Select **Workspace**, then choose the **Active modset**. The toolbar owns **Export Modset** and **Add mod**. **Add mod** takes a Workshop ID that is not yet in the modset and checks it against the Workshop before saving; set or change the installed version in the mod view. On desktop the left browser contains search, the **Show filters** control, **Back to overview** and tracked mods. The filter panel offers a status **Filter** and **Sort by** options **Updates first** and **Name**. On smaller screens, use **Open mod list** to open the drawer; selecting a mod, Escape, the close button or the backdrop closes it.
 
 The Overview shows counts, the automatic schedule, Version health, Needs attention and Recently checked. Select a Version health category to filter the mod browser; this clears search and opens the mobile browser when needed.
 
@@ -33,7 +33,7 @@ Versions are normalized (including a leading v), compared as parsed versions whe
 2. Leave the updates you want selected. Clear individual checkboxes or use **Deselect all** and pick the mods you want.
 3. Select **Update 3 mods**, or the equivalent button for your selection, to save the versions together. If the versions changed while the dialog was open, review the refreshed list and confirm again.
 
-Inherited versions are managed in the parent modset. Entries with **No installed version** stay outside the selection. ARMM updates the recorded versions used by modset export. The game server downloads and installs the mods separately. [Dialog screenshot](screenshots.md#reviewing-mod-updates).
+Inherited versions are managed in the parent modset; the dialog says how many updates wait there, and warns when the chosen versions also apply to child modsets. Entries with **No installed version** stay outside the selection. ARMM updates the recorded versions used by modset export. The game server downloads and installs the mods separately. [Dialog screenshot](screenshots.md#reviewing-mod-updates).
 
 ## Estimated modset size
 
@@ -57,7 +57,7 @@ Child modsets show **Child mods first** below search. It is enabled by default: 
 
 ## Export order and activity
 
-Open **Overview → Export order** and drag the grip next to a position on desktop, or use the top, up, down and bottom buttons. Positions **1, 2, 3…** show the final export sequence; changes save automatically. Existing orders are preserved, including previous name/ID tie-breaks. Above eight mods, **Find a mod** narrows the list by name or ID; positions keep referring to the full order, and dragging is off while searching. Only mods with installed versions are exported. Browser sorting does not alter export order. Child modsets can follow the parent order and insert local mods, or keep an independent order; see [parent/child modsets](parent-child-modsets.md).
+Open **Overview → Export order** and drag the grip next to a position on desktop, or use the top, up, down and bottom buttons. Positions **1, 2, 3…** show the final export sequence; changes save automatically. Existing orders are preserved, including previous name/ID tie-breaks. Above eight mods, **Find a mod** narrows the list by name or ID; positions keep referring to the full order, and dragging is off while searching. Only mods with installed versions are exported; ARMM says how many were left out after the download. Browser sorting does not alter export order. Child modsets can follow the parent order and insert local mods, or keep an independent order; see [parent/child modsets](parent-child-modsets.md).
 
 **Modset changes** on the overview records changes in this modset, such as add/remove/version edits, and supports paging. It is separate from a mod's version changelog and the administrator's central audit log. Both overview sections start collapsed.
 

@@ -40,7 +40,7 @@ export function useAppActions({
   mods: {
     loadMods: () => Promise<unknown>;
     loadModsetActivity: (page?: number) => Promise<unknown>;
-    addMod: (modId: string, currentVersion: string | null, modsetId?: number) => Promise<{ id: string }>;
+    addMod: (modId: string, modsetId?: number) => Promise<{ id: string }>;
     refreshMod: (id: string) => Promise<unknown>;
     removeMod: (id: string, options?: { deactivateOrphanDependencies?: boolean }) => Promise<unknown>;
     updateInstalledVersion: (nextVersion?: string, options?: { deactivateOrphanDependencies?: boolean }) => Promise<unknown>;
@@ -54,6 +54,7 @@ export function useAppActions({
     duplicateModset: (modsetId: number) => Promise<unknown>;
     deleteModset: (modsetId: number) => Promise<unknown>;
     exportModset: (modsetId: number) => Promise<ModsetExport>;
+    listModsetMods: (modsetId: number) => Promise<{ current_version?: string | null }[]>;
   };
   getNavigationVersion: () => number;
   closeAddModDialog: () => void;
@@ -167,11 +168,11 @@ export function useAppActions({
   );
 
   const addMod = React.useCallback(
-    async (modId: string, currentVersion: string | null, modsetId: number) => {
+    async (modId: string, modsetId: number) => {
       const version = getNavigationVersion();
       await action.run(
         async () => {
-          const created = await mods.addMod(modId.trim(), currentVersion, modsetId);
+          const created = await mods.addMod(modId.trim(), modsetId);
           if (getNavigationVersion() === version) {
             openModView(created.id, modsetId);
             closeAddModDialog();
@@ -226,8 +227,13 @@ export function useAppActions({
     await action.run(() => modsets.duplicateModset(modsetId), { rethrow: true });
   }, [action, modsets]);
 
+  // The export only holds installed versions, so say what it left out.
+  const [exportNotice, setExportNotice] = React.useState<string | null>(null);
+  const clearExportNotice = React.useCallback(() => setExportNotice(null), []);
+
   const exportModset = React.useCallback(
     async (modsetId: number, modsetName: string) => {
+      setExportNotice(null);
       await action.run(
         async () => {
           const payload = await modsets.exportModset(modsetId);
@@ -245,6 +251,9 @@ export function useAppActions({
           anchor.click();
           anchor.remove();
           URL.revokeObjectURL(url);
+          const tracked = await modsets.listModsetMods(modsetId).catch(() => []);
+          const omitted = tracked.filter(mod => !mod.current_version?.trim()).length;
+          if (omitted) setExportNotice(`${modsetName} exported with ${payload.length} ${payload.length === 1 ? "mod" : "mods"}. ${omitted} without an installed version ${omitted === 1 ? "was" : "were"} left out.`);
         },
         { rethrow: true },
       );
@@ -279,5 +288,7 @@ export function useAppActions({
     duplicateModset,
     deleteModset,
     exportModset,
+    exportNotice,
+    clearExportNotice,
   };
 }
