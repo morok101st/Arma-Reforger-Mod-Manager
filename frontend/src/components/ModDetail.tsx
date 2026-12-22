@@ -186,6 +186,7 @@ export function ModDetail({
             }}
             disabled={loading || refreshUnavailable || refreshing || !canEdit}
             aria-busy={refreshing}
+            title={canEdit ? undefined : "You need write access to check for updates."}
           >
             <RefreshCw className={refreshing ? "refresh-spin" : undefined} size={18} />
             {refreshing ? "Checking…" : "Check updates"}
