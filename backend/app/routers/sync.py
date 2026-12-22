@@ -50,18 +50,13 @@ def _digest(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-def _blocked_reason(db: Session, access: ModsetSyncAccess) -> str | None:
-    """A key belongs to its modset, not to the account that issued it."""
-    if access.requires_renewal:
-        return "renewal_required"
-    modset = db.get(ModSet, access.modset_id)
-    if not modset or modset.base_modset_id != access.parent_id_at_creation:
-        return "parent_changed"
-    return None
+def _blocked_reason(access: ModsetSyncAccess) -> str | None:
+    """A key belongs to its modset: neither the issuing account nor later modset changes block it."""
+    return "renewal_required" if access.requires_renewal else None
 
 
 def _status(db: Session, access: ModsetSyncAccess | None) -> dict:
-    blocked_reason = _blocked_reason(db, access) if access else None
+    blocked_reason = _blocked_reason(access) if access else None
     can_enable = bool(access and not blocked_reason)
     usable = bool(access and access.is_active and can_enable)
     return {"enabled": bool(access and access.is_active), "usable": usable, "can_enable": can_enable, "blocked_reason": blocked_reason,
@@ -254,7 +249,7 @@ def enable_configured_sync(modset_id: int, request: Request, db: Session = Depen
     access = db.get(ModsetSyncAccess, modset_id)
     if access is None:
         raise HTTPException(404, "Sync access not found.")
-    if _blocked_reason(db, access):
+    if _blocked_reason(access):
         raise HTTPException(409, "Renew the sync key before enabling this access.")
     if not access.is_active:
         access.is_active = True
@@ -302,7 +297,7 @@ def update_configured_sync(modset_id: int, payload: SyncUpdate, request: Request
 def download_configured_sync(modset_id: int, db: Session = Depends(get_db), user: User = Depends(require_admin_user)):
     require_modset_permission(db, user, modset_id, "manage")
     access = db.get(ModsetSyncAccess, modset_id)
-    if not access or not access.is_active or _blocked_reason(db, access) or not access.configuration:
+    if not access or not access.is_active or _blocked_reason(access) or not access.configuration:
         raise HTTPException(409, "Complete setup and enable sync access before downloading.", headers=NO_CACHE)
     key = decrypt_sync_key(access.encrypted_key)
     if not key or not hmac.compare_digest(access.key_hash, _digest(key)):
@@ -314,7 +309,7 @@ def download_configured_sync(modset_id: int, db: Session = Depends(get_db), user
 def sync_configuration(modset_id: int, payload: SyncConfiguration, db: Session = Depends(get_db), user: User = Depends(require_admin_user)):
     require_modset_permission(db, user, modset_id, "manage")
     access = db.get(ModsetSyncAccess, modset_id)
-    if not access or not access.is_active or _blocked_reason(db, access) or not hmac.compare_digest(access.key_hash, _digest(payload.accessKey)):
+    if not access or not access.is_active or _blocked_reason(access) or not hmac.compare_digest(access.key_hash, _digest(payload.accessKey)):
         raise HTTPException(409, "Enter the current active key or replace the key first.", headers=NO_CACHE)
     return _import_file(modset_id, payload.model_dump(exclude={"accessKey"}, exclude_none=True), payload.accessKey)
 
@@ -327,7 +322,7 @@ def sync_export(modset_id: int, request: Request, authorization: str | None = He
         _rate_limit("ip:" + (request.client.host if request.client else "unknown"), 120)
         raise HTTPException(401, "Invalid sync access.", headers={**NO_CACHE, "WWW-Authenticate": "Bearer"})
     _rate_limit(f"modset:{modset_id}", 600)
-    if _blocked_reason(db, access):
+    if _blocked_reason(access):
         raise HTTPException(403, "Sync access is unavailable. Ask an administrator to renew sync access.", headers=NO_CACHE)
     rows = export_entries(db, modset_id)
     access.last_used_at = datetime.now(timezone.utc)

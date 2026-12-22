@@ -128,8 +128,16 @@ class SyncAccessTestCase(ApiTestCase):
             self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 200)
             response = client.patch(f"/modsets/{child}", json={"name":"Child", "parent_modset_id":None, "confirm_parent_conflicts":True})
             self.assertEqual(response.status_code, 200, response.text)
-            self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 401)
-            self.assertEqual(client.post(f"/admin/sync-access/{child}/enable").status_code, 409)
+            # Detaching the parent keeps the access; the export follows the modset.
+            response = client.get(path, headers=self.headers(key))
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertIn("C", [r["modId"] for r in response.json()])
+            other = self.create(client, "Other parent")
+            response = client.patch(f"/modsets/{child}", json={"name":"Child", "parent_modset_id":other, "confirm_parent_conflicts":True})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(client.get(path, headers=self.headers(key)).status_code, 200)
+            row = next(row for row in client.get("/admin/sync-access").json() if row["modset_id"] == child)
+            self.assertTrue(row["usable"])
 
     def test_key_outlives_its_creator_and_management_stays_admin_only(self):
         owner = self._create_user("owner", "very-secure-owner-pass")
@@ -170,6 +178,12 @@ class SyncAccessTestCase(ApiTestCase):
             kept = self.create(client, "Kept")
             stale = self.create(client, "Stale")
             kept_key, stale_key = self.issue(client, kept), self.issue(client, stale)
+            # Earlier releases switched an access off when the parent changed.
+            paused = self.create(client, "Paused")
+            paused_key = self.issue(client, paused)
+            parent = self.create(client, "New parent")
+            self.assertEqual(client.patch(f"/modsets/{paused}", json={"name":"Paused", "parent_modset_id":parent}).status_code, 200)
+            self.assertEqual(client.delete(f"/modsets/{paused}/sync-access").status_code, 200)
             with self.SessionLocal() as db:
                 db.get(ModsetSyncAccess, stale).creator_user_id = owner.id
                 db.commit()
@@ -180,6 +194,9 @@ class SyncAccessTestCase(ApiTestCase):
             export = lambda mid, key: client.get(f"/sync/modsets/{mid}/export", headers=self.headers(key)).status_code
             self.assertEqual(export(kept, kept_key), 200)
             self.assertEqual(export(stale, stale_key), 403)
+            self.assertEqual(export(paused, paused_key), 401)
+            self.assertEqual(client.post(f"/admin/sync-access/{paused}/enable").status_code, 200)
+            self.assertEqual(export(paused, paused_key), 200)
             rows = {row["modset_id"]: row for row in client.get("/admin/sync-access").json()}
             self.assertEqual(rows[stale]["blocked_reason"], "renewal_required")
             self.assertEqual(client.post(f"/admin/sync-access/{stale}/enable").status_code, 409)

@@ -90,7 +90,7 @@ export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}
             </div>
             <small>Modset: {row.modset_name}</small>
             {row.parent_modset_name && <small>Parent: {row.parent_modset_name}</small>}
-            {!row.downloadable && <small>{!row.configuration ? "Setup needed" : !row.can_enable ? `${row.blocked_reason === "parent_changed" ? "Parent changed. " : ""}Renew key to restore access` : row.enabled ? "Restore or renew key to download" : "Enable from the actions menu"}</small>}
+            {!row.downloadable && <small>{!row.configuration ? "Setup needed" : !row.can_enable ? "Renew key to restore access" : row.enabled ? "Restore or renew key to download" : "Enable from the actions menu"}</small>}
           </td>
           <td><span className="mobile-cell-label">Connection</span>{row.configuration ? <><small>{row.configuration.baseUrl}</small><small>{row.configuration.gameServer ? `${row.configuration.gameServer.host}:${row.configuration.gameServer.port}` : "No game server included"}</small></> : <small>Finish setup to save connection details</small>}</td>
           <td className="sync-access-usage"><span className="mobile-cell-label">Usage</span><small>Key issued by: {row.created_by ?? "Deleted account"}</small><small>Last access: {formatDate(row.last_used_at) ?? "Never"}</small></td>

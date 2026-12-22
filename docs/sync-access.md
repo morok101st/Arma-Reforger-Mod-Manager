@@ -72,7 +72,7 @@ Child access intentionally includes inherited parent mods, binding installed ver
 
 A key belongs to its modset, not to the account that issued it. It keeps working when that account is disabled, demoted or deleted. Anyone who kept the configuration file keeps read access until an administrator renews the key or disables the access. The user dialogs warn about this and name the affected accesses. They only know who issued a key, not who downloaded the file.
 
-Changing, attaching or detaching the parent blocks the access. Normal parent mod/version/order changes appear in subsequent exports. An administrator can use **Renew key** to bind a new key to the current parent, then **Enable** if the access is disabled.
+Changes to the modset do not affect the access: mods, versions, order, and attaching, changing or detaching the parent all keep the key valid, and the next export reflects them. Whoever holds the key therefore also receives the mods of a parent attached later. Earlier releases switched the access off on a parent change; **Enable** restores such an access with the same key.
 
 **Upgrade note:** earlier releases tied each key to its creator. Keys whose creator was missing, disabled or no longer an administrator at upgrade time stay blocked until renewed.
 
