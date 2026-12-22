@@ -45,6 +45,7 @@ export function ModsetManagement({
   const createNameRef = React.useRef<HTMLInputElement>(null);
   const [search, setSearch] = React.useState("");
   const [createError, setCreateError] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [newName, setNewName] = React.useState("");
   const [parentId, setParentId] = React.useState("");
   const [orderMode, setOrderMode] = React.useState<"parent" | "independent">("parent");
@@ -129,7 +130,7 @@ export function ModsetManagement({
               <button type="button" disabled={loading || !modset.can_edit} title={modset.can_edit ? undefined : "You need write access to edit this modset."} onClick={() => openEditDialog(modset)}><Pencil size={16} /> Edit</button>
                 <button type="button" disabled={loading} onClick={() => exportModset(modset.id, modset.name).catch(() => null)}><Download size={16} /> Export</button>
                 <button type="button" disabled={loading} onClick={() => duplicateModset(modset.id).catch(() => null)}><Copy size={16} /> Duplicate</button>
-                <button className="modset-delete-action" type="button" disabled={loading || !modset.can_delete || Boolean(modset.child_modsets_count) || modsets.length <= 1} title={!modset.can_delete ? "Only the owner or an administrator can delete this modset." : modset.child_modsets_count ? "Detach child modsets before deleting their parent." : modsets.length <= 1 ? "The last modset cannot be deleted." : undefined} onClick={() => setDeleteModsetId(modset.id)}><Trash2 size={16} /> Delete</button>
+                <button className="modset-delete-action" type="button" disabled={loading || !modset.can_delete || Boolean(modset.child_modsets_count) || modsets.length <= 1} title={!modset.can_delete ? "Only the owner or an administrator can delete this modset." : modset.child_modsets_count ? "Detach child modsets before deleting their parent." : modsets.length <= 1 ? "The last modset cannot be deleted." : undefined} onClick={() => { setDeleteError(null); setDeleteModsetId(modset.id); }}><Trash2 size={16} /> Delete</button>
             </RowActions></td>
         </tr>)}</tbody>
       </table>}
@@ -181,7 +182,7 @@ export function ModsetManagement({
               </div>
             )}
             <p className="muted">Delete <strong>{deleteModsetTarget.name}</strong> permanently? This cannot be undone.</p>
-            {error && <p className="error-box" role="alert">{error}</p>}
+            {deleteError && <p className="error-box" role="alert">{deleteError}</p>}
             <div className="dialog-actions">
               <button className="secondary-button compact" data-dialog-initial-focus onClick={() => setDeleteModsetId(null)} type="button">
                 Cancel
@@ -190,9 +191,10 @@ export function ModsetManagement({
                 className="secondary-button compact danger-button"
                 disabled={loading || !loadState.loaded || Boolean(loadState.error)}
                 onClick={() => {
+                  setDeleteError(null);
                   deleteModset(deleteModsetTarget.id)
                     .then(() => setDeleteModsetId(null))
-                    .catch(() => null);
+                    .catch(error => setDeleteError(error instanceof Error ? error.message : "Could not delete modset. Try again."));
                 }}
                 type="button"
               >

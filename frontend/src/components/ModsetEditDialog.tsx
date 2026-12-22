@@ -96,7 +96,7 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
   }
 
   return <Dialog title={`Edit modset ${modset.name}`} initialFocusRef={nameRef} onClose={onClose}>
-    <form className="dialog-form parent-modset-form parent-change-wizard" onSubmit={event => {
+    <form className={`dialog-form parent-modset-form${modset.can_manage_access ? " parent-change-wizard" : ""}`} onSubmit={event => {
       event.preventDefault();
       if (!canSubmit) return;
       if (reviewingParent && step === 0) {
@@ -119,6 +119,7 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
           <div className="dialog-form">
             <label>Name<input ref={nameRef} value={name} maxLength={120} onChange={event => setName(event.target.value)} disabled={action.loading} /></label>
             {modset.can_manage_access && <>
+              <ResourceStatus state={groupsLoad} label="groups" />
               <div className="dialog-tabs" role="tablist" aria-label="Modset settings">
                 {editTabs.map(({ key, label }, index) => <button key={key} type="button" role="tab" id={`${tabsId}-${key}-tab`} aria-controls={`${tabsId}-${key}-panel`}
                   aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
@@ -137,7 +138,6 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
               <fieldset className="modset-tab-fields" aria-label="Group access" disabled={action.loading}>
               <p className="muted">Read: view, copy and export. Write: also edit mods and export order.</p>
               <p className="muted">Owners and administrators always retain full access.</p>
-              <ResourceStatus state={groupsLoad} label="groups" />
               {!loaded && !action.error && <p role="status">Loading permissions…</p>}
               {loaded && groupsReady && groups.length > 6 && <label>Find a group<input type="search" value={groupSearch} onChange={event => setGroupSearch(event.target.value)} placeholder="Group name" /></label>}
               {loaded && groupsReady && groups.length > 0 && <div className="permission-list">
