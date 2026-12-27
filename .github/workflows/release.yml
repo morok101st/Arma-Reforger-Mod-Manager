@@ -97,6 +97,17 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/armm-reforger-cli:${{ steps.version.outputs.version }}
             ghcr.io/${{ github.repository_owner }}/armm-reforger-cli:latest
 
+      - name: Publish 101st image aliases for 1.1.4
+        if: github.ref_name == 'v1.1.4'
+        env:
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          for component in backend frontend reforger-cli; do
+            image="ghcr.io/${IMAGE_OWNER}/armm-${component}"
+            docker buildx imagetools create --tag "${image}:101st" "${image}:${RELEASE_VERSION}"
+          done
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:
