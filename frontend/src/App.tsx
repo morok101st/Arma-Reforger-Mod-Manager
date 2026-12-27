@@ -148,6 +148,16 @@ export function App() {
     return () => document.body.classList.remove("drawer-open");
   }, [mobileSidebarOpen]);
 
+  // Only the first load after a reload or sign-in fades the content in; later navigation stays instant.
+  const contentSettled = Boolean(modsets.loadState.error) || (modsetsReady && (!activeModset || modsReady || Boolean(mods.loadStates.mods.error)));
+  const [contentEntered, setContentEntered] = React.useState(false);
+  React.useEffect(() => {
+    if (!auth.authUser) { setContentEntered(false); return; }
+    if (!contentSettled || contentEntered) return;
+    const timer = window.setTimeout(() => setContentEntered(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [auth.authUser, contentSettled, contentEntered]);
+
   if (!auth.authChecked) {
     return <AuthFrame pending title="Checking session" subtitle="Please wait." />;
   }
@@ -172,7 +182,8 @@ export function App() {
   const releaseInfo = <ReleaseInfo key={`${authUser.id}:${authUser.role}`} api={auth.api} />;
 
   return (
-    <main data-mod-added={addedMod.notice?.id === `${activeModset?.id}:${mods.selected?.id}` || undefined}
+    <main data-entry={contentEntered ? undefined : contentSettled ? "reveal" : "pending"}
+      data-mod-added={addedMod.notice?.id === `${activeModset?.id}:${mods.selected?.id}` || undefined}
       className={`app-shell redesigned-shell ${view.showModsetAdmin || view.showUserAdmin || !modsetsReady || !activeModset ? "management-shell" : ""} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""}`}>
       <a className="skip-link" href="#workspace-content" onClick={() => detailRef.current?.focus()}>Skip to content</a>
       <header className="app-navigation">

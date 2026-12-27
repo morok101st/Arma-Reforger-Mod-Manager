@@ -3121,7 +3121,11 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 .sync-wizard-summary dd { margin: 0; overflow-wrap: anywhere; }
 
 /* Pages fade in. The session check stays blank unless it is slow enough to be worth naming. */
-.auth-shell:not(.auth-pending), .app-shell { animation: page-reveal 180ms ease-out; }
+.auth-shell:not(.auth-pending) { animation: page-reveal 180ms ease-out; }
+/* The navigation stands at once; the content below follows when its data is there. */
+.app-shell[data-entry="pending"] > :is(.detail, .sidebar) { animation: page-reveal 180ms ease-out 400ms backwards; }
+.app-shell[data-entry="reveal"] > :is(.detail, .sidebar) { animation: content-reveal 240ms ease-out backwards; }
+@keyframes content-reveal { from { opacity: 0; } }
 .auth-pending .auth-card { animation: page-reveal 180ms ease-out 400ms backwards; }
 .auth-pending .brand-logo * { animation: none; }
 @keyframes page-reveal { from { opacity: 0; } }

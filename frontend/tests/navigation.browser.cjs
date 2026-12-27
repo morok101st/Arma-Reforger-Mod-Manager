@@ -1134,6 +1134,22 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       answer();
       await loading;
     });
+    await test("content fades in after the navigation on the first load only", async ({ page, start }) => {
+      let answer;
+      const held = new Promise((resolve) => { answer = resolve; });
+      await page.route("**/api/mods?**", async (route) => { await held; await route.fallback(); });
+      const loading = start("?modset=1");
+      await page.locator('.app-shell[data-entry="pending"]').waitFor({ state: "attached" });
+      const opacity = (selector) => page.locator(selector).evaluate((el) => getComputedStyle(el).opacity);
+      assert.equal(await opacity(".app-navigation"), "1");
+      assert.equal(await opacity(".app-shell > .detail"), "0");
+      assert.equal(await opacity(".app-shell > .sidebar"), "0");
+      answer();
+      await loading;
+      await page.locator(".app-shell:not([data-entry])").waitFor();
+      await page.getByRole("button", { name: "Modsets", exact: true }).click();
+      assert.equal(await opacity(".app-shell > .detail"), "1");
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],
