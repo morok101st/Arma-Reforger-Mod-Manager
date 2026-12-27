@@ -102,15 +102,21 @@ export function useAppActions({
     [action, admin, auth],
   );
 
+  // The switch reacts at once. Saves run one after another, so the last choice is the one stored.
+  const themeSaves = React.useRef<Promise<unknown>>(Promise.resolve());
+  const latestTheme = React.useRef<ThemePreference | null>(null);
   const updateThemePreference = React.useCallback(
-    async (themePreference: ThemePreference) => {
-      await action.run(
-        async () => {
-          const user = await auth.api.updateThemePreference(themePreference);
-          auth.setAuthUser(user);
-        },
-        { rethrow: true },
-      );
+    (themePreference: ThemePreference) => {
+      const apply = (theme: ThemePreference) => auth.setAuthUser((user: any) => user && { ...user, theme_preference: theme });
+      latestTheme.current = themePreference;
+      apply(themePreference);
+      themeSaves.current = themeSaves.current
+        .then(() => auth.api.updateThemePreference(themePreference))
+        .catch(error => {
+          if (latestTheme.current !== themePreference) return;
+          apply(themePreference === "dark" ? "light" : "dark");
+          action.setError(error instanceof Error ? error.message : "Could not update theme preference.");
+        });
     },
     [action, auth],
   );

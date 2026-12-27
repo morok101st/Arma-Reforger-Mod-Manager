@@ -1,9 +1,10 @@
 import React from "react";
 import { useRowFeedback } from "./hooks/useRowFeedback";
 import { filterMods } from "./lib/utils";
-import { Download, Home, Layers3, LogOut, Menu, Moon, Plus, RefreshCw, Shield, Sun, User } from "lucide-react";
+import { Download, Home, Layers3, LogOut, Menu, Plus, RefreshCw, Shield, User } from "lucide-react";
 
 import { AddModDialog } from "./components/AddModDialog";
+import { ThemeSwitch } from "./components/ThemeSwitch";
 import { BrandLogo } from "./components/BrandLogo";
 import { AuthFrame } from "./components/AuthFrame";
 import { Dashboard } from "./components/Dashboard";
@@ -193,18 +194,18 @@ export function App() {
           <button type="button" aria-current={view.showModsetAdmin ? "page" : undefined} onClick={handleShowModsetAdmin}><Layers3 size={18} /> Modsets</button>
           <button type="button" aria-current={view.showUserAdmin ? "page" : undefined} onClick={handleToggleSecurity}><Shield size={18} /> {authUser.role === "admin" ? "Administration" : "Settings"}</button>
         </nav>
-        <details className="account-menu" onKeyDown={event => {
-          if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
-        }} onClick={event => {
-          if ((event.target as HTMLElement).closest("button")) event.currentTarget.open = false;
-        }}><summary><User size={18} /><span>{authUser.username}</span></summary><div>
-          <button type="button" onClick={() => actions.updateThemePreference(authUser.theme_preference === "dark" ? "light" : "dark")}>
-            {authUser.theme_preference === "dark" ? <Sun size={16} /> : <Moon size={16} />} {authUser.theme_preference === "dark" ? "Light mode" : "Dark mode"}
-          </button>
-          <button type="button" onClick={() => { closeSidebar(); view.showAccountView(); }}><Shield size={16} /> Account settings</button>
-          <button type="button" onClick={actions.logout}><LogOut size={16} /> Sign out</button>
-          {!showSidebar && releaseInfo}
-        </div></details>
+        <div className="navigation-tools">
+          <ThemeSwitch theme={authUser.theme_preference} onChange={theme => { actions.updateThemePreference(theme); }} />
+          <details className="account-menu" onKeyDown={event => {
+            if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
+          }} onClick={event => {
+            if ((event.target as HTMLElement).closest("button")) event.currentTarget.open = false;
+          }}><summary><User size={18} /><span>{authUser.username}</span></summary><div>
+            <button type="button" onClick={() => { closeSidebar(); view.showAccountView(); }}><Shield size={16} /> Account settings</button>
+            <button type="button" onClick={actions.logout}><LogOut size={16} /> Sign out</button>
+            {!showSidebar && releaseInfo}
+          </div></details>
+        </div>
       </header>
       {mobileSidebarOpen && <button className="sidebar-backdrop" aria-label="Close mod list" onClick={closeSidebar} type="button" />}
       {showSidebar && <Sidebar
