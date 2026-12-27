@@ -1922,7 +1922,7 @@ label, .mod-inheritance-note { line-height: 1.4; }
   flex-wrap: wrap;
 }
 .dialog-panel .dialog-form > .dialog-actions,
-.dialog-panel :is(.sync-wizard, .parent-change-wizard) > .dialog-actions {
+.dialog-panel :is(.sync-wizard, .parent-change-wizard, .import-wizard) > .dialog-actions {
   padding-top: var(--space-4);
   border-top: 1px solid var(--md-sys-color-outline-variant);
 }
@@ -2386,7 +2386,23 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 /* Phase four: searchable modsets and staged group permissions. */
 .modsets-heading { display: flex; align-items: start; justify-content: space-between; gap: 24px; }
 .modsets-heading p { margin: 12px 0 0; max-width: 65ch; }
-.modsets-heading > button { align-self: start; white-space: nowrap; }
+.modsets-heading-actions { display: flex; align-items: start; gap: var(--space-2); }
+.modsets-heading-actions > button { align-self: start; min-height: 42px; white-space: nowrap; }
+.dialog-panel:has(.import-wizard) { width: min(100%, 640px); max-width: 640px; }
+.import-wizard, .import-wizard * { min-width: 0; }
+.import-wizard .field-with-hint > small { font-size: 13px; margin: 0; }
+.field-with-hint > small.field-problem { color: var(--md-sys-color-error); }
+.import-editor { width: 100%; height: clamp(140px, 34dvh, 340px); resize: none; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; line-height: 1.5; }
+.import-result { display: grid; gap: var(--space-2); font-size: 14px; overflow-wrap: anywhere; }
+.import-result p { margin: 0; }
+.import-result ul { margin: 0; padding-inline-start: 20px; }
+.import-result svg, .import-warning svg { vertical-align: text-bottom; }
+.import-result progress { display: block; width: 100%; accent-color: var(--md-sys-color-primary); }
+.import-rows { margin: 0; padding: 0; list-style: none; font-size: 14px; overflow-wrap: anywhere; }
+.import-rows li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); border-top: 1px solid var(--md-sys-color-outline-variant); }
+.import-rows li > div { display: grid; gap: 2px; }
+.import-rows .muted, .import-warning { font-size: 13px; }
+.import-rows .resource-info-badge { flex-shrink: 0; }
 .modsets-heading h1,
 .administration-heading h1 {
   font-size: clamp(1.9rem, 3vw, 2.75rem);
@@ -2471,7 +2487,8 @@ tr[data-confirmed],
 }
 @media (max-width: 600px) {
   .modsets-heading { flex-direction: column; gap: 16px; }
-  .modsets-heading > button, .modsets-filters > label, .modsets-filters > label:has(input[type="search"]) { width: 100%; }
+  .modsets-heading-actions { flex-direction: column; align-items: stretch; width: 100%; }
+  .modsets-heading-actions > button, .modsets-filters > label, .modsets-filters > label:has(input[type="search"]) { width: 100%; }
   .modsets-filters > span { margin-inline-start: 0; padding-bottom: 0; }
   .modset-actions { display: grid; grid-template-columns: 1fr 1fr 44px; width: 100%; }
   .modset-actions > button { width: 100%; min-height: 44px; }
@@ -3073,17 +3090,17 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
   color: var(--md-sys-color-on-surface);
   font-weight: 600;
 }
-.dialog-panel:has(> :is(.sync-wizard, .parent-change-wizard)) {
+.dialog-panel:has(> :is(.sync-wizard, .parent-change-wizard, .import-wizard)) {
   height: 752px;
   grid-template-rows: auto minmax(0, 1fr);
 }
-:is(.sync-wizard, .parent-change-wizard) {
+:is(.sync-wizard, .parent-change-wizard, .import-wizard) {
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
 }
 .parent-change-wizard > .sync-wizard-content { grid-row: 2; }
 .parent-change-wizard > .dialog-actions { grid-row: 3; }
-.parent-change-wizard .sync-wizard-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:is(.parent-change-wizard, .import-wizard) .sync-wizard-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dialog-tabs { display: flex; gap: var(--space-5); border-bottom: 1px solid var(--md-sys-color-outline-variant); }
 .dialog-tabs button { min-height: 36px; margin-bottom: -1px; padding: 4px 2px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--md-sys-color-on-surface-variant); font: inherit; font-weight: 600; cursor: pointer; }
 .dialog-tabs button:hover { color: var(--md-sys-color-on-surface); border-bottom-color: var(--md-sys-color-outline); }
@@ -3114,13 +3131,13 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
   margin: -4px;
 }
 @media (min-width: 601px) {
-  .dialog-panel .sync-wizard > .dialog-actions {
+  .dialog-panel :is(.sync-wizard, .import-wizard) > .dialog-actions {
     flex-direction: row;
     align-items: flex-end;
     min-height: calc(var(--space-4) + 46px);
   }
 }
-.sync-wizard h3, .parent-change-wizard h3 { margin: 0; font-size: 20px; }
+.sync-wizard h3, .parent-change-wizard h3, .import-wizard h3 { margin: 0; font-size: 20px; }
 .sync-wizard-fields { display: grid; gap: 16px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .sync-wizard-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); margin: 0; }
 .sync-wizard-summary > * { border-top: 1px solid var(--md-sys-color-outline-variant); padding-block: 8px; }

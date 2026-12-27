@@ -76,6 +76,15 @@ Modsets start private. Administrators manage group membership; owners and admini
 
 Administrators have emergency access without becoming owners. Copies receive ` (copy)`, retain tracked entries, and start without group grants or inherited webhook scopes. Non-empty modsets can be deleted after confirmation; the last remaining modset is protected. The historical global Shared flag no longer grants access. See [group migration](group-sharing-upgrade.md) for installations older than 0.2.5.
 
+### Import a modset
+
+On **Modsets**, select **Import modset**. The dialog has two steps:
+
+1. **Name and list:** enter a new name and paste the content of an exported modset. A name that is already taken is reported while you type.
+2. **Check and import:** **Validate** checks every mod and its dependencies. The list marks each mod as **Database** (already used in a modset) or **Workshop** (new). Warnings, such as a version the Workshop does not list, come first and do not block the import. Missing mods do; go **Back** to correct the list.
+
+The import keeps the order and the versions from the JSON. Mods without a version stay at **No installed version**. Unlisted dependencies of mods with a version are tracked, also without a version. Latest versions come from the Workshop website, as in scheduled checks; use **Check updates** to confirm them.
+
 ## Sync access
 
 Administrators open **Administration → Sync access → Create sync access** and follow a wizard to select the modset, name and connection details. Only configured accesses appear in the table. Use the three-dot menu for **Edit**, **Download**, **Enable** or **Disable**, **Renew key** and **Delete**. **Enable** reuses the current key. After **Renew key**, import a fresh configuration. Settings persist for later edits; repeated downloads reuse the current key. One access is allowed per modset. The file includes the current `exportPath`; the desktop app uses it directly. Optional game server hints include `passwordRequired`, never a password. Parent/child rights are checked on every export. Existing entries may require **Finish setup** to save their settings and restore a recoverable key. See [setup, permissions and key replacement](sync-access.md).

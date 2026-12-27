@@ -1,3 +1,4 @@
+import type { ImportEntry } from "../lib/modsetImport";
 import type { GroupPermission } from "../types";
 import React from "react";
 import { useLoadState } from "./useLoadState";
@@ -16,6 +17,7 @@ export function useModsets({
     createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<Modset>;
     updateModset: (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => Promise<Modset>;
     duplicateModset: (modsetId: number) => Promise<Modset>;
+    importModset: (name: string, entries: ImportEntry[]) => Promise<Modset>;
     deleteModset: (modsetId: number) => Promise<AuthUser>;
     activateModset: (modsetId: number) => Promise<AuthUser>;
     exportModset: (modsetId: number) => Promise<ModsetExport>;
@@ -63,6 +65,15 @@ export function useModsets({
     [api, loadModsets],
   );
 
+  const importModset = React.useCallback(
+    async (name: string, entries: ImportEntry[]) => {
+      const created = await api.importModset(name, entries);
+      await loadModsets().catch(() => null);
+      return created;
+    },
+    [api, loadModsets],
+  );
+
   const updateModset = React.useCallback(
     async (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => {
       const updated = await api.updateModset(modsetId, name, permissions, parentModsetId, confirmParentConflicts, orderMode, confirmOrderChange);
@@ -98,6 +109,7 @@ export function useModsets({
     loadModsets,
     activateModset,
     createModset,
+    importModset,
     updateModset,
     duplicateModset,
     deleteModset,

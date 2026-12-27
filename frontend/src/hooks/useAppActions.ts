@@ -4,6 +4,7 @@ import React from "react";
 
 import type { DiscordWebhook, Mod, Modset, ModsetExport, ThemePreference, UserAccount } from "../types";
 import { useAsyncAction } from "./useAsyncAction";
+import type { ImportEntry } from "../lib/modsetImport";
 
 export function useAppActions({
   auth,
@@ -53,6 +54,7 @@ export function useAppActions({
     createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<Modset>;
     updateModset: (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => Promise<unknown>;
     duplicateModset: (modsetId: number) => Promise<Modset>;
+    importModset: (name: string, entries: ImportEntry[]) => Promise<Modset>;
     deleteModset: (modsetId: number) => Promise<unknown>;
     exportModset: (modsetId: number) => Promise<ModsetExport>;
     listModsetMods: (modsetId: number) => Promise<{ current_version?: string | null }[]>;
@@ -225,6 +227,9 @@ export function useAppActions({
     await action.run(() => modsets.deleteModset(modsetId), { rethrow: true });
   }, [action, modsets]);
 
+  // The dialog reports its own progress and errors.
+  const importModset = React.useCallback((name: string, entries: ImportEntry[]) => modsets.importModset(name, entries), [modsets]);
+
   const duplicateModset = React.useCallback(async (modsetId: number) => {
     return action.run(() => modsets.duplicateModset(modsetId), { rethrow: true });
   }, [action, modsets]);
@@ -288,6 +293,7 @@ export function useAppActions({
     createModset,
     updateModset,
     duplicateModset,
+    importModset,
     deleteModset,
     exportModset,
     exportNotice,

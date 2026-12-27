@@ -3,12 +3,14 @@ import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
 import type { GroupPermission } from "../types";
 import React from "react";
-import { Copy, Download, Layers3, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Copy, Download, Layers3, Pencil, Plus, Trash2, TriangleAlert, Upload } from "lucide-react";
 
 import type { GroupSummary, Modset } from "../types";
 import type { createApiClient } from "../lib/api";
 import { ParentOrderFields } from "./ParentOrderFields";
 import { ModsetEditDialog } from "./ModsetEditDialog";
+import { ImportModsetDialog } from "./ImportModsetDialog";
+import type { ImportEntry } from "../lib/modsetImport";
 import { DialogPresence, CustomSelect, Dialog, RowActions } from "./common";
 
 export function ModsetManagement({
@@ -24,6 +26,7 @@ export function ModsetManagement({
   createModset,
   updateModset,
   duplicateModset,
+  importModset,
   deleteModset,
   activateModset,
   exportModset,
@@ -40,6 +43,7 @@ export function ModsetManagement({
   createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<Modset>;
   updateModset: (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => Promise<void>;
   duplicateModset: (modsetId: number) => Promise<Modset>;
+  importModset: (name: string, entries: ImportEntry[]) => Promise<Modset>;
   deleteModset: (modsetId: number) => Promise<void>;
   activateModset: (modsetId: number) => Promise<void>;
   exportModset: (modsetId: number, modsetName: string) => Promise<void>;
@@ -47,6 +51,8 @@ export function ModsetManagement({
   const createNameRef = React.useRef<HTMLInputElement>(null);
   const [search, setSearch] = React.useState("");
   const { notice, reveal, rowProps } = useRowFeedback();
+
+  const [showImportDialog, setShowImportDialog] = React.useState(false);
 
   async function handleDuplicate(id: number) {
     const copy = await duplicateModset(id);
@@ -112,7 +118,10 @@ export function ModsetManagement({
     <>
       <header className="modsets-heading">
         <div><h1 className="view-title">Modsets</h1><p className="muted">Open a workspace, export your server configuration or manage group access.</p></div>
-        <button className="primary-button compact" onClick={openCreateDialog} disabled={loading || !loadState.loaded || Boolean(loadState.error)} type="button"><Plus size={18} /> Create modset</button>
+        <div className="modsets-heading-actions">
+          <button className="secondary-button compact" onClick={() => setShowImportDialog(true)} disabled={loading || !loadState.loaded || Boolean(loadState.error)} type="button"><Upload size={18} /> Import modset</button>
+          <button className="primary-button compact" onClick={openCreateDialog} disabled={loading || !loadState.loaded || Boolean(loadState.error)} type="button"><Plus size={18} /> Create modset</button>
+        </div>
       </header>
       {error && <p className="error-box" role="alert">{error}</p>}
       <ResourceStatus state={loadState} label="modsets" />
@@ -177,6 +186,13 @@ export function ModsetManagement({
           </form>
         </Dialog>
       )}</DialogPresence>
+
+      <DialogPresence>{showImportDialog && <ImportModsetDialog api={api} onImport={importModset} onClose={() => setShowImportDialog(false)}
+        onImported={created => {
+          setShowImportDialog(false);
+          if (!matches(created)) setSearch("");
+          reveal(created.id, "Modset imported.");
+        }} />}</DialogPresence>
 
       <DialogPresence>{editModset && <ModsetEditDialog key={editModset.id} modset={editModset} modsets={modsets} groups={groups} groupsLoad={groupsLoad} modsetsLoad={loadState} api={api}
         updateModset={updateModset} onClose={closeEditDialog} onSaved={async () => {
