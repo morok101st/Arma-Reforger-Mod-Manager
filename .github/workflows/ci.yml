@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
 
+# Both jobs only test and build, so the token needs no write access.
+permissions:
+  contents: read
+
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
