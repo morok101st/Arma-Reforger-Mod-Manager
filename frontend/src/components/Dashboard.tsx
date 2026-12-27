@@ -173,7 +173,6 @@ export function Dashboard({
                   <Activity size={20} aria-hidden="true" />
                   <span>
                     <strong>{mod.name ?? mod.id}</strong>
-                    <small>{formatDate(mod.last_checked)}</small>
                   </span>
                   <ArrowRight size={16} className="dashboard-row-arrow" aria-hidden="true" />
                 </button>
