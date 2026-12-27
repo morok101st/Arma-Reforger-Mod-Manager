@@ -2106,7 +2106,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .mod-row > span { min-width: 0; }
 .mod-row strong { overflow-wrap: anywhere; }
 @media (max-width: 900px) {
-  .redesigned-shell { display: block; height: auto; min-height: 100dvh; }
+  .redesigned-shell { display: block; height: auto; min-height: 100dvh; background: var(--md-sys-color-surface); }
   .app-navigation { padding: 12px 18px; gap: 16px; flex-wrap: wrap; }
   .app-navigation nav { order: 3; width: 100%; gap: 4px; }
   .app-navigation nav button { flex: 1; justify-content: center; padding: 10px 8px; font-size: 13px; }
@@ -2614,6 +2614,14 @@ tr[data-confirmed],
   .admin-content .dialog-actions { flex-direction: column; align-items: stretch; }
   .admin-content .dialog-actions button { min-height: 44px; width: 100%; }
   .admin-search { max-width: none; }
+}
+
+/* Narrow screens stack page actions at full width. */
+@media (max-width: 600px) {
+  .account-password-button { justify-self: stretch; width: 100%; }
+  .mod-version-actions > * { flex: 1 1 100%; justify-content: center; }
+  .list-pagination, .list-pagination .dialog-actions { flex-direction: column; align-items: stretch; }
+  .list-pagination button { width: 100%; min-height: 44px; }
 }
 
 /* Phase six: native modal focus, native selects and keyboard access. */

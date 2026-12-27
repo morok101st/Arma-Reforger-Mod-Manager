@@ -143,8 +143,8 @@ export function DiscordWebhookAdmin({
                       {webhook.modset_ids.length === 0
                         ? "0 modsets"
                         : webhook.modset_ids.length === modsets.length
-                          ? `All ${modsets.length} modsets`
-                          : `${webhook.modset_ids.length} modsets`}
+                          ? `All ${modsets.length} ${modsets.length === 1 ? "modset" : "modsets"}`
+                          : `${webhook.modset_ids.length} ${webhook.modset_ids.length === 1 ? "modset" : "modsets"}`}
                     </span>
                     {webhook.is_active && webhook.modset_ids.length === 0 && <span className="resource-info-badge audit-badge failure">Sends no alerts</span>}
                   </div>

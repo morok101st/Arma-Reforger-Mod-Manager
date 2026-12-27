@@ -1150,6 +1150,22 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await page.getByRole("button", { name: "Modsets", exact: true }).click();
       assert.equal(await opacity(".app-shell > .detail"), "1");
     });
+    await test("narrow pages stack actions at full width on one background", async ({ page, start }) => {
+      await page.setViewportSize({ width: 390, height: 900 });
+      const fills = async (button, container) => {
+        const [inner, outer] = [await button.boundingBox(), await container.boundingBox()];
+        assert(inner.width >= outer.width - 1, `${inner.width} of ${outer.width}`);
+      };
+      await start("?view=account");
+      const password = page.getByRole("button", { name: "Change password", exact: true });
+      await fills(password, password.locator(".."));
+      const background = (selector) => page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.equal(await background(".app-shell"), await background(".app-shell > .detail"));
+      await start("?view=admin&section=audit");
+      for (const name of ["Previous", "Next"]) await fills(page.getByRole("button", { name, exact: true }), page.locator(".list-pagination"));
+      await start("?modset=1&mod=ABC");
+      await fills(page.getByRole("button", { name: "Check updates", exact: true }), page.locator(".mod-version-actions"));
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],
