@@ -1,3 +1,4 @@
+import { useRowFeedback } from "../hooks/useRowFeedback";
 import React from "react";
 import { CheckCircle2, Download, Pencil, Plus, Trash2, Ban, KeyRound, Play } from "lucide-react";
 import type { createApiClient, SyncAccessOverview } from "../lib/api";
@@ -15,6 +16,7 @@ const accessActions = {
 } as const;
 
 export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}) {
+  const { reveal, rowProps } = useRowFeedback();
   const [rows, setRows] = React.useState<SyncAccessOverview[]>([]);
   const [modsets, setModsets] = React.useState<Modset[]>([]);
   const [loaded, setLoaded] = React.useState(false);
@@ -82,7 +84,7 @@ export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}
     {loaded && <>
       {rows.length === 0 ? <div className="modsets-empty"><h4>No sync access configured</h4><p className="muted">Use Create sync access to choose a modset, enter connection details and create an import file.</p>{!modsets.length && <p className="muted">Create a modset first.</p>}</div> : <table className="modsets-table sync-access-table" aria-label="Sync access overview">
         <thead><tr><th scope="col">Access</th><th scope="col">Connection</th><th scope="col">Usage</th><th scope="col">Actions</th></tr></thead>
-        <tbody>{rows.map(row=><tr key={row.modset_id}>
+        <tbody>{rows.map(row=><tr key={row.modset_id} {...rowProps(row.modset_id)}>
           <td className="modset-name-cell">
             <div className="modset-row-header">
               <strong>{row.configuration?.name ?? row.modset_name}</strong>
@@ -107,7 +109,7 @@ export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}
       </table>}
       {rows.length > 0 && !eligible.length && <p className="muted">Every modset already has an access. Use the actions menu to manage an existing access.</p>}
     </>}
-    <DialogPresence>{wizard && <SyncAccessWizard api={api} entry={wizard.entry} modsets={wizard.entry ? modsets : eligible} onClose={()=>setWizard(null)} onSaved={()=>{setWizard(null);setAttempt(value=>value+1);setMessage("Sync access saved. Download its configuration from the row.");}} />}</DialogPresence>
+    <DialogPresence>{wizard && <SyncAccessWizard api={api} entry={wizard.entry} modsets={wizard.entry ? modsets : eligible} onClose={()=>setWizard(null)} onSaved={id=>{if (!wizard.entry) reveal(id);setWizard(null);setAttempt(value=>value+1);setMessage("Sync access saved. Download its configuration from the row.");}} />}</DialogPresence>
     <DialogPresence>{deleteTarget && <Dialog title="Delete sync access" onClose={closeDialogs}>
       <div className="dialog-form">
         <p>Permanently delete <strong>{deleteTarget.configuration?.name ?? deleteTarget.modset_name}</strong>?</p>

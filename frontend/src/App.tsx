@@ -1,4 +1,6 @@
 import React from "react";
+import { useRowFeedback } from "./hooks/useRowFeedback";
+import { filterMods } from "./lib/utils";
 import { Download, Home, Layers3, LogOut, Menu, Moon, Plus, RefreshCw, Shield, Sun, User } from "lucide-react";
 
 import { AddModDialog } from "./components/AddModDialog";
@@ -38,6 +40,7 @@ export function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
   const [filterCue, setFilterCue] = React.useState(0);
   const [reviewModsetId, setReviewModsetId] = React.useState<number | null>(null);
+  const addedMod = useRowFeedback();
   const [updateNotice, setUpdateNotice] = React.useState<{ modsetId: number; count: number } | null>(null);
   const updateCandidates = React.useMemo(() => versionUpdateCandidates(mods.mods), [mods.mods]);
   const { clearExportNotice } = actions;
@@ -169,7 +172,8 @@ export function App() {
   const releaseInfo = <ReleaseInfo key={`${authUser.id}:${authUser.role}`} api={auth.api} />;
 
   return (
-    <main className={`app-shell redesigned-shell ${view.showModsetAdmin || view.showUserAdmin || !modsetsReady || !activeModset ? "management-shell" : ""} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""}`}>
+    <main data-mod-added={addedMod.notice?.id === `${activeModset?.id}:${mods.selected?.id}` || undefined}
+      className={`app-shell redesigned-shell ${view.showModsetAdmin || view.showUserAdmin || !modsetsReady || !activeModset ? "management-shell" : ""} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""}`}>
       <a className="skip-link" href="#workspace-content" onClick={() => detailRef.current?.focus()}>Skip to content</a>
       <header className="app-navigation">
         <a className="navigation-brand" href="/" onClick={event => { event.preventDefault(); handleShowDashboard(); }}><BrandLogo /><strong>ARMM</strong></a>
@@ -225,7 +229,13 @@ export function App() {
           modsets={modsets.modsets.filter(modset => modset.can_edit)}
           activeModsetId={modsets.activeModsetId}
           onClose={view.closeAddModDialog}
-          onSubmit={actions.addMod}
+          onSubmit={async (id, modsetId) => {
+            const created = await actions.addMod(id, modsetId);
+            if (!created) return;
+            if (!filterMods([created], mods.searchQuery, "all").length) mods.setSearchQuery("");
+            if (mods.statusFilter !== "all" && mods.statusFilter !== created.status) mods.setStatusFilter("all");
+            addedMod.reveal(`${modsetId}:${created.id}`);
+          }}
         />
       )}</DialogPresence>
 

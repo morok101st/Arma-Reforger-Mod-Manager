@@ -2,7 +2,7 @@ import type { UserAccountUpdate } from "../types";
 import type { GroupPermission } from "../types";
 import React from "react";
 
-import type { DiscordWebhook, ModsetExport, ThemePreference, UserAccount } from "../types";
+import type { DiscordWebhook, Mod, Modset, ModsetExport, ThemePreference, UserAccount } from "../types";
 import { useAsyncAction } from "./useAsyncAction";
 
 export function useAppActions({
@@ -28,7 +28,7 @@ export function useAppActions({
     setLoginError: (value: string | null) => void;
   };
   admin: {
-    createUser: (username: string, password: string, role: UserAccount["role"]) => Promise<unknown>;
+    createUser: (username: string, password: string, role: UserAccount["role"]) => Promise<UserAccount>;
     createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
     updateDiscordWebhook: (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
     deleteDiscordWebhook: (webhookId: number) => Promise<void>;
@@ -41,7 +41,7 @@ export function useAppActions({
   mods: {
     loadMods: () => Promise<unknown>;
     loadModsetActivity: (page?: number) => Promise<unknown>;
-    addMod: (modId: string, modsetId?: number) => Promise<{ id: string }>;
+    addMod: (modId: string, modsetId?: number) => Promise<Mod>;
     refreshMod: (id: string) => Promise<unknown>;
     removeMod: (id: string, options?: { deactivateOrphanDependencies?: boolean }) => Promise<unknown>;
     updateInstalledVersion: (nextVersion?: string, options?: { deactivateOrphanDependencies?: boolean }) => Promise<unknown>;
@@ -50,9 +50,9 @@ export function useAppActions({
   modsets: {
     activeModsetId: number | null;
     activateModset: (modsetId: number) => Promise<unknown>;
-    createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<unknown>;
+    createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<Modset>;
     updateModset: (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => Promise<unknown>;
-    duplicateModset: (modsetId: number) => Promise<unknown>;
+    duplicateModset: (modsetId: number) => Promise<Modset>;
     deleteModset: (modsetId: number) => Promise<unknown>;
     exportModset: (modsetId: number) => Promise<ModsetExport>;
     listModsetMods: (modsetId: number) => Promise<{ current_version?: string | null }[]>;
@@ -114,14 +114,14 @@ export function useAppActions({
 
   const createUser = React.useCallback(
     async (username: string, password: string, role: UserAccount["role"]) => {
-      await action.run(() => admin.createUser(username, password, role), { rethrow: true, reportError: false });
+      return action.run(() => admin.createUser(username, password, role), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const createDiscordWebhook = React.useCallback(
     async (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => {
-      await action.run(() => admin.createDiscordWebhook(payload), { rethrow: true, reportError: false });
+      return action.run(() => admin.createDiscordWebhook(payload), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
@@ -171,12 +171,13 @@ export function useAppActions({
   const addMod = React.useCallback(
     async (modId: string, modsetId: number) => {
       const version = getNavigationVersion();
-      await action.run(
+      return action.run(
         async () => {
           const created = await mods.addMod(modId.trim(), modsetId);
           if (getNavigationVersion() === version) {
             openModView(created.id, modsetId);
             closeAddModDialog();
+            return created;
           }
         },
         { rethrow: true },
@@ -210,7 +211,7 @@ export function useAppActions({
   }, [action, modsets]);
 
   const createModset = React.useCallback(async (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => {
-    await action.run(() => modsets.createModset(name, parentModsetId, orderMode), { rethrow: true });
+    return action.run(() => modsets.createModset(name, parentModsetId, orderMode), { rethrow: true });
   }, [action, modsets]);
 
   const updateModset = React.useCallback(async (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => {
@@ -225,7 +226,7 @@ export function useAppActions({
   }, [action, modsets]);
 
   const duplicateModset = React.useCallback(async (modsetId: number) => {
-    await action.run(() => modsets.duplicateModset(modsetId), { rethrow: true });
+    return action.run(() => modsets.duplicateModset(modsetId), { rethrow: true });
   }, [action, modsets]);
 
   // The export only holds installed versions, so say what it left out.

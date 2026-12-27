@@ -67,6 +67,7 @@ const base=process.env.ARMM_TEST_URL||"http://127.0.0.1:4189";
   await page.getByRole("dialog").waitFor({state:"detached"});
   const table=page.getByRole("table",{name:"Sync access overview"});await table.getByText("Community Server",{exact:true}).waitFor();
   assert.equal(await table.locator("tbody tr").count(),1);
+  assert.equal(await table.locator("tbody tr[data-confirmed]").count(),1);
   if (width < 600) {
     const menuBox = await table.locator("summary").boundingBox();
     const nameBox = await table.locator(".modset-name-cell").boundingBox();

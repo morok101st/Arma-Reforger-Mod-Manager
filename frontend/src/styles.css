@@ -2283,7 +2283,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .mod-version-comparison strong { font-size: clamp(20px, 2vw, 28px); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.3; }
 .mod-detail .version-editor { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; max-width: none; }
 .mod-detail .version-editor :is(label, .mod-inheritance-note) { width: min(300px, 100%); }
-.version-editor .version-action { width: 9.5rem; min-height: var(--control-height); justify-content: center; }
+.version-editor .version-action { width: 10.5rem; white-space: nowrap; min-height: var(--control-height); justify-content: center; }
 @media (prefers-reduced-motion: no-preference) {
   .copy-confirmation-icon { animation: copy-confirmation 160ms ease-out; }
 }
@@ -2418,6 +2418,16 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .modsets-table td { padding: 18px 16px; vertical-align: middle; border-bottom: 1px solid var(--md-sys-color-outline-variant); overflow-wrap: anywhere; }
 .modsets-table small { display: block; color: var(--md-sys-color-on-surface-variant); margin-top: 4px; }
 .modsets-table tr.current { background: var(--md-sys-color-surface-container-high); }
+tr[data-confirmed] { scroll-margin-block: var(--space-4); }
+tr[data-confirmed],
+.redesigned-shell[data-mod-added] .mod-row.active,
+[data-mod-added] .mod-version-section {
+  background-color: var(--md-sys-color-surface-hover);
+  box-shadow: inset 3px 0 var(--md-sys-color-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  tbody tr, .mod-version-section { transition: background-color 140ms ease, box-shadow 140ms ease; }
+}
 .modset-open { border: 0; background: transparent; color: var(--md-sys-color-on-surface); padding: 4px 0; text-align: left; font: inherit; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
 .modset-open:hover { color: var(--md-sys-color-primary); text-decoration: underline; text-underline-offset: 3px; }
 .modset-count { font-variant-numeric: tabular-nums; }
@@ -2933,6 +2943,18 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 
 /* Parent modset forms retain their grid width with long source names. */
 .parent-modset-form { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.parent-order-slot { display: grid; grid-template-columns: minmax(0, 1fr); }
+.parent-order-slot > * { grid-area: 1 / 1; }
+.parent-order-help { align-self: start; font-size: 14px; }
+.parent-order-help strong { display: block; margin-bottom: 4px; }
+.parent-order-help p + strong { margin-top: var(--space-4); }
+.parent-order-help[inert] { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .parent-order-help { transition: opacity var(--disclosure-motion), visibility var(--disclosure-motion); }
+}
+/* Reserve space in the centered create dialog. The edit wizard has its own fixed frame. */
+.parent-order-slot .disclosure-panel[inert] { grid-template-rows: 1fr; }
+.parent-modset-form .disclosure-panel > div { overflow-clip-margin: 4px; }
 .parent-modset-form > *, .parent-modset-form label { min-width: 0; }
 .parent-modset-form p { overflow-wrap: anywhere; }
 .parent-modset-form .custom-select-trigger { min-width: 0; max-width: 100%; width: 100%; }

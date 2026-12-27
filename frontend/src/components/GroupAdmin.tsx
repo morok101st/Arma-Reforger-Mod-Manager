@@ -1,3 +1,4 @@
+import { useRowFeedback } from "../hooks/useRowFeedback";
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
@@ -12,6 +13,7 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
   const { reload } = data;
   React.useEffect(() => { reload().catch(() => null); }, [reload]);
 
+  const { reveal, rowProps } = useRowFeedback();
   const [editing, setEditing] = React.useState<UserGroup | "new" | null>(null);
   const [name, setName] = React.useState("");
   const [description, setDescription] = React.useState("");
@@ -37,7 +39,11 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
     event.preventDefault();
     if (!editing || !changed) return;
     setFormError(null);
-    await data.save(editing === "new" ? null : editing.id, { name: name.trim(), description, user_ids: userIds });
+    const saved = await data.save(editing === "new" ? null : editing.id, { name: name.trim(), description, user_ids: userIds });
+    if (editing === "new") {
+      if (!saved.name.toLocaleLowerCase().includes(groupSearch.trim().toLocaleLowerCase())) setGroupSearch("");
+      reveal(saved.id);
+    }
     setEditing(null);
   }
   return <section className="content-section admin-section">
@@ -54,7 +60,7 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
       <thead><tr><th scope="col">Group</th><th scope="col">Modsets</th><th scope="col">Actions</th></tr></thead>
       <tbody>{visibleGroups.map(group => {
         const memberCount = new Set([...group.user_ids, ...(group.oidc_user_ids ?? [])]).size;
-        return <tr key={group.id}>
+        return <tr key={group.id} {...rowProps(group.id)}>
           <td className="modset-name-cell">
             <div className="user-row-header">
               <strong>{group.name}</strong>

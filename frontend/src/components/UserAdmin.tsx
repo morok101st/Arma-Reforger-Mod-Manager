@@ -1,3 +1,4 @@
+import { useRowFeedback } from "../hooks/useRowFeedback";
 import type { UserAccountUpdate } from "../types";
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
@@ -68,8 +69,8 @@ export function UserAdmin({
   auditFilter: AuditFilter;
   onAuditFilterChange: (filter: AuditFilter) => void;
   changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<unknown>;
-  createUser: (username: string, password: string, role: UserRole) => Promise<void>;
+  createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
+  createUser: (username: string, password: string, role: UserRole) => Promise<UserAccount>;
   updateDiscordWebhook: (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => Promise<unknown>;
   updateUserAccount: (userId: number, payload: UserAccountUpdate) => Promise<void>;
   deleteUser: (userId: number) => Promise<void>;
@@ -85,6 +86,7 @@ export function UserAdmin({
   const effectiveSection = currentUser.role === "admin" ? section : "account";
   const createNameRef = React.useRef<HTMLInputElement>(null);
   const currentPasswordRef = React.useRef<HTMLInputElement>(null);
+  const { reveal, rowProps } = useRowFeedback();
   const [showPasswordDialog, setShowPasswordDialog] = React.useState(false);
   const [userSearch, setUserSearch] = React.useState("");
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -159,7 +161,9 @@ export function UserAdmin({
     event.preventDefault();
     setFormError(null);
     if (!usernameValid || newPassword.length < 12) return;
-    await createUser(newUsername.trim(), newPassword, newRole);
+    const created = await createUser(newUsername.trim(), newPassword, newRole);
+    if (!created.username.toLocaleLowerCase().includes(userSearch.trim().toLocaleLowerCase())) setUserSearch("");
+    reveal(created.id);
     closeCreateUser();
   }
 
@@ -278,7 +282,7 @@ export function UserAdmin({
               <thead><tr><th scope="col">User</th><th scope="col">Authentication</th><th scope="col">Last login</th><th scope="col">Actions</th></tr></thead>
               <tbody>{users.filter(user => user.username.toLocaleLowerCase().includes(userSearch.trim().toLocaleLowerCase())).map((user) => {
                 const memberships = groups.filter(group => group.user_ids.includes(user.id) || group.oidc_user_ids?.includes(user.id));
-                return <tr key={user.id}>
+                return <tr key={user.id} {...rowProps(user.id)}>
                   <td className="modset-name-cell">
                     <div className="user-row-header">
                       <strong>{user.username}</strong>

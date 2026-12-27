@@ -158,6 +158,21 @@ export function DialogTabs<K extends string>({ label, tabs, active, onChange, st
   </>;
 }
 
+export function WizardContent({ step, children }: { step: number; children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const previous = React.useRef(step);
+  React.useLayoutEffect(() => {
+    if (previous.current === step || !ref.current) return;
+    previous.current = step;
+    const panel = ref.current;
+    panel.scrollTop = 0;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const fade = panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    return () => fade.cancel();
+  }, [step]);
+  return <div ref={ref} className="sync-wizard-content">{children}</div>;
+}
+
 export function ParentAccessNotice({ parentName }: { parentName: string | null | undefined }) {
   return <div className="danger-callout">
     <TriangleAlert className="status-icon warn" size={20} />

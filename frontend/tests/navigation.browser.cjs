@@ -684,6 +684,11 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await save.click();
       await p.getByRole("status").getByText("Installed version saved.", { exact: true }).waitFor();
       await save.locator(".lucide-circle-check").waitFor();
+      // The confirmation icon must not wrap the label onto a second line.
+      const select = p.getByRole("combobox", { name: "Installed version", exact: true });
+      assert.equal((await save.boundingBox()).height, (await select.boundingBox()).height);
+      const [content, available] = await save.evaluate(el => [el.scrollWidth, el.clientWidth]);
+      assert(content <= available);
       await p.getByRole("button", { name: /Operations DEF/ }).click();
       await p.getByRole("heading", { name: "Operations DEF", exact: true }).waitFor();
       assert.equal(await p.getByText("Installed version saved.", { exact: true }).isVisible(), false);
@@ -1076,6 +1081,36 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await page.getByRole("status").filter({ hasText: "Password changed. Sign in with your new password." }).waitFor();
       assert.equal(await page.getByLabel("Username").evaluate((node) => node === document.activeElement), true);
     });
+    for (const [section, path, action, record] of [
+      ["users", "users", "Create user", {username: "new.operator", role: "user", is_active: true, auth_provider: "local"}],
+      ["groups", "admin/groups", "Create group", {name: "New team", user_ids: [], modset_grants: []}],
+      ["discord", "discord-webhooks", "Add webhook", {name: "New alerts", masked_webhook_url: "example.invalid", modset_ids: [], is_active: true}],
+    ]) {
+      await test(`new ${section} entries are revealed by ID`, async ({page, start}) => {
+        const rows = Array.from({length: 25}, (_, id) => ({...record, id: id+1, name: "Existing", username: "existing"+id}));
+        await page.route("**/api/"+path, route => {
+          if (route.request().method() === "GET") return route.fulfill({ json: rows });
+          const created = {...record, id: 100};
+          rows.push(created);
+          return route.fulfill({ json: created });
+        });
+        await start("?view=admin&section="+section);
+        if (section !== "discord") await page.getByLabel("Search "+section).fill("existing");
+        await page.getByRole("button", {name: action, exact: true}).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByLabel(record.username ? "Username" : "Name", {exact:true}).fill(record.username || record.name);
+        if (section === "users") await dialog.getByLabel("Initial password", {exact:true}).fill("only-for-testing");
+        if (section === "discord") await dialog.getByLabel("Webhook URL", {exact:true}).fill("https://example.invalid/test");
+        await dialog.getByRole("button", {name: section === "discord" ? "Add" : "Create", exact:true}).click();
+        const row = page.locator("tr[data-confirmed]");
+        await row.waitFor();
+        assert((await row.innerText()).includes(record.username || record.name));
+        await page.waitForFunction(() => {
+          const box = document.querySelector("tr[data-confirmed]")?.getBoundingClientRect();
+          return box && box.top >= 0 && box.bottom <= innerHeight;
+        }, null, {timeout: 2500});
+      });
+    }
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],
@@ -1304,6 +1339,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
         .waitFor();
       assert.equal(new URL(p.url()).searchParams.get("modset"), "2");
       assert.equal(new URL(p.url()).searchParams.get("mod"), "NEW");
+      await p.locator("[data-mod-added] .mod-row.active").waitFor();
       await p.getByRole("button", { name: "Remove mod", exact: true }).click();
       await p
         .getByRole("dialog")
