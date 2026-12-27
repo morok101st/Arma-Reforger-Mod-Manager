@@ -1014,9 +1014,11 @@ button:disabled {
   text-align: left;
 }
 
-.compact-list button:hover {
-  background: var(--md-sys-color-surface-hover);
-  border-color: var(--md-sys-color-outline);
+@media (hover: hover) and (pointer: fine) {
+  .compact-list button:hover {
+    background: var(--md-sys-color-surface-hover);
+    border-color: var(--md-sys-color-outline);
+  }
 }
 
 .compact-list-entry.static {
@@ -2706,6 +2708,7 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
   background: transparent;
 }
 .dashboard-card:is(.export-order-card, .activity-card) {
+  gap: 0;
   padding: 16px 0 0;
   border: 0;
   border-top: 1px solid var(--md-sys-color-outline-variant);
@@ -2837,7 +2840,40 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
   overflow-wrap: anywhere;
 }
 .dashboard-grid .compact-list button + button { border-top: 1px solid var(--md-sys-color-outline-variant); }
-.dashboard-grid .compact-list button:hover { background: var(--md-sys-color-surface-hover); }
+.dashboard-grid .attention-extra button:first-child { border-top: 1px solid var(--md-sys-color-outline-variant); }
+.dashboard-disclosure {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-width: 0;
+}
+.dashboard-disclosure > div { min-height: 0; min-width: 0; overflow: clip; }
+.dashboard-disclosure:not(.attention-extra) > div > :first-child { margin-top: var(--space-4); }
+.dashboard-disclosure :focus-visible { outline-offset: -3px; }
+.attention-extra > div { display: grid; align-content: start; }
+.dashboard-disclosure[inert] { grid-template-rows: 0fr; opacity: 0; }
+.modset-size-tooltip[aria-hidden="true"] { visibility: hidden; opacity: 0; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+  .dashboard-grid .compact-list button:hover { background-color: var(--md-sys-color-surface-hover); }
+}
+.dashboard-grid :is(.compact-list button, .health-summary):active {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-hover) 94%, var(--md-sys-color-on-surface));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-grid, .dashboard-stats, .dashboard-disclosure { --dashboard-ease: cubic-bezier(.23, 1, .32, 1); }
+  .dashboard-disclosure {
+    transition: grid-template-rows 200ms var(--dashboard-ease), opacity 200ms var(--dashboard-ease);
+  }
+  .dashboard-grid .compact-list button { transition: background-color 140ms ease; }
+  .dashboard-grid .health-summary { transition: transform 160ms var(--dashboard-ease); }
+  .dashboard-grid .health-summary:active:not(:focus-visible) { transform: scale(.98); }
+  @media (hover: hover) and (pointer: fine) {
+    .modset-size:not(:focus-visible) .modset-size-tooltip {
+      transform-origin: top left;
+      transition: opacity 150ms var(--dashboard-ease), transform 150ms var(--dashboard-ease), visibility 150ms;
+    }
+    .modset-size-tooltip[aria-hidden="true"] { transform: scale(.97); }
+  }
+}
 .dashboard-grid .compact-list small { font-variant-numeric: tabular-nums; }
 .dashboard-row-arrow { color: var(--md-sys-color-on-surface-variant); }
 @container (min-width: 440px) {

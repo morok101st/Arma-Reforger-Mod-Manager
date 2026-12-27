@@ -388,6 +388,46 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await page.getByRole("button", { name: "Clear filter: Update available", exact: true }).waitFor();
       await page.waitForFunction(() => window.workspaceAnimations.includes("filter"));
     });
+    await test("overview disclosures open, reverse and respect reduced motion", async (f) => {
+      const p = f.page;
+      f.addAttentionFixtures();
+      await f.start("?modset=1");
+      for (const width of [1440, 320]) {
+        await p.setViewportSize({ width, height: 800 });
+        for (const selector of [".priority-card", ".export-order-card", ".activity-card"]) {
+          const card = p.locator(selector);
+          const toggle = card.locator("button[aria-expanded]").first();
+          const panel = card.locator(".dashboard-disclosure");
+          const settle = () => panel.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+          await p.emulateMedia({ reducedMotion: "no-preference" });
+          await toggle.click();
+          await settle();
+          assert((await panel.boundingBox()).height > 0);
+          if (selector !== ".priority-card") {
+            await p.waitForFunction(selector => {
+              const rect = document.querySelector(selector).getBoundingClientRect();
+              const toolbar = document.querySelector(".workspace-toolbar");
+              const top = getComputedStyle(toolbar).position === "sticky" ? toolbar.getBoundingClientRect().bottom : 0;
+              return rect.top >= top && (rect.bottom <= innerHeight || rect.top <= top + 13);
+            }, selector, { timeout: 3000 });
+          }
+          assert.equal(await panel.evaluate(el => el.inert), false);
+          await toggle.click();
+          await toggle.evaluate(el => el.click());
+          await settle();
+          assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+          await toggle.click();
+          await settle();
+          assert(await panel.evaluate(el => el.inert && el.offsetHeight === 0));
+          await p.emulateMedia({ reducedMotion: "reduce" });
+          await toggle.click();
+          assert(await panel.evaluate(el => el.offsetHeight > 0 && !el.getAnimations().length));
+          await toggle.click();
+          assert(await panel.evaluate(el => el.offsetHeight === 0));
+          assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        }
+      }
+    });
     await test("mobile overview prioritizes statuses and shows the full attention list", async (f) => {
       const p = f.page;
       f.addAttentionFixtures();
@@ -400,11 +440,17 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert((await p.locator(".dashboard-stats").boundingBox()).y > bounds.y);
       assert.equal(await health.getByRole("button").count(), 4);
       const attention = p.locator(".priority-card");
-      assert.equal(await attention.locator(".compact-list button").count(), 6);
+      const extra = attention.locator(".attention-extra");
+      assert.equal((await extra.boundingBox()).height, 0);
+      assert(await extra.evaluate(el => el.inert));
+      assert.equal(await attention.locator(".compact-list").getByRole("button").count(), 6);
       await attention.getByRole("button", { name: "Show all", exact: true }).click();
-      assert.equal(await attention.locator(".compact-list button").count(), 8);
+      assert.equal(await attention.locator(".compact-list").getByRole("button").count(), 8);
+      await extra.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+      assert((await extra.boundingBox()).height > 0);
+      assert.equal(await extra.evaluate(el => el.inert), false);
       await attention.getByRole("button", { name: "Show fewer", exact: true }).click();
-      assert.equal(await attention.locator(".compact-list button").count(), 6);
+      assert.equal(await attention.locator(".compact-list").getByRole("button").count(), 6);
       await p.getByRole("button", { name: "Open mod list", exact: true }).click();
       await p.getByLabel("Search mods").fill("ABC");
       await p.getByRole("button", { name: "Close mod list", exact: true }).first().click();
@@ -424,7 +470,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await health.waitFor();
       assert((await p.locator(".dashboard-stats").boundingBox()).y < (await health.boundingBox()).y);
       await attention.getByRole("button", { name: "Show all", exact: true }).click();
-      assert.equal(await attention.locator(".compact-list button").count(), 8);
+      assert.equal(await attention.locator(".compact-list").getByRole("button").count(), 8);
       assert.equal(await attention.locator(".section-count").innerText(), "8");
     });
     await test("refresh survives reload and second tab, completes and retries after interruption", async (f) => {

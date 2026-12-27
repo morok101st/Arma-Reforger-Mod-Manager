@@ -1,5 +1,6 @@
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
+import { useRevealDashboardSection } from "../hooks/useRevealDashboardSection";
 import { ResourceStatus } from "./ResourceStatus";
 import { Activity, ArrowRight, ChevronDown, Plus } from "lucide-react";
 
@@ -55,8 +56,18 @@ export function Dashboard({
   const [showAllAttention, setShowAllAttention] = React.useState(false);
   const attentionListId = React.useId();
   const attentionPreviewSize = 6;
-  const attentionMods = showAllAttention ? stats.attentionMods : stats.attentionMods.slice(0, attentionPreviewSize);
+  const renderAttentionMod = (mod: Mod) => (
+    <button key={mod.id} onClick={() => openMod(mod.id)} type="button">
+      <StatusIcon status={mod.status} />
+      <span>
+        <strong>{mod.name ?? mod.id}</strong>
+        <small>{mod.current_version ?? "No installed version"} / {mod.latest_version ?? UNKNOWN_VALUE}</small>
+      </span>
+      <ArrowRight size={16} className="dashboard-row-arrow" aria-hidden="true" />
+    </button>
+  );
   const activityContentId = React.useId();
+  const activityRef = useRevealDashboardSection(isActivityExpanded);
   const sizeHintId = React.useId();
   const [showSizeHint, setShowSizeHint] = React.useState(false);
   React.useEffect(() => {
@@ -77,7 +88,7 @@ export function Dashboard({
           <span>Estimated size</span>
           <strong>{modsetSize.value}</strong>
           {modsetSize.detail && <small>{modsetSize.detail.trim()}</small>}
-          <p id={sizeHintId} role="tooltip" className="modset-size-tooltip" hidden={!showSizeHint}>
+          <p id={sizeHintId} role="tooltip" className="modset-size-tooltip" aria-hidden={!showSizeHint}>
             Workshop metadata for mods with an installed version; actual disk usage may differ.
           </p>
         </div>
@@ -141,16 +152,12 @@ export function Dashboard({
           </div>
           {stats.attentionMods.length > 0 ? (
             <div className="compact-list" id={attentionListId}>
-              {attentionMods.map((mod) => (
-                <button key={mod.id} onClick={() => openMod(mod.id)} type="button">
-                  <StatusIcon status={mod.status} />
-                  <span>
-                    <strong>{mod.name ?? mod.id}</strong>
-                    <small>{mod.current_version ?? "No installed version"} / {mod.latest_version ?? UNKNOWN_VALUE}</small>
-                  </span>
-                  <ArrowRight size={16} className="dashboard-row-arrow" aria-hidden="true" />
-                </button>
-              ))}
+              {stats.attentionMods.slice(0, attentionPreviewSize).map(renderAttentionMod)}
+              {stats.attentionMods.length > attentionPreviewSize && (
+                <div className="dashboard-disclosure attention-extra" inert={!showAllAttention} aria-hidden={!showAllAttention}>
+                  <div>{stats.attentionMods.slice(attentionPreviewSize).map(renderAttentionMod)}</div>
+                </div>
+              )}
             </div>
           ) : (
             <p className="muted">No updates or missing latest versions to review.</p>
@@ -202,8 +209,8 @@ export function Dashboard({
             {isActivityExpanded ? "Collapse" : "Expand"}
           </button>
         </div>
-        {isActivityExpanded && (
-          <div id={activityContentId}>
+        <div ref={activityRef} className="dashboard-disclosure" id={activityContentId} inert={!isActivityExpanded} aria-hidden={!isActivityExpanded}>
+          <div>
             <ResourceStatus state={activityLoad} label="modset changes" />
             {activityLoad.loaded && !activityLoad.error && <>
             {modsetActivity.length > 0 ? (
@@ -245,7 +252,7 @@ export function Dashboard({
             </div>
             </>}
           </div>
-        )}
+        </div>
       </section>
     </>
   );
