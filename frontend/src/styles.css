@@ -2392,7 +2392,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .mod-detail-header > div:first-child { flex: 1 1 340px; }
 .mod-header-metadata { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 16px 0 0; }
 .mod-header-metadata > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
-.mod-header-metadata > div:nth-child(-n+2) { flex: 0 1 6rem; }
+/* At least 6rem each; wider when a font needs more, so no label wraps. */
+.mod-header-metadata > div:nth-child(-n+2) { flex: 0 0 auto; min-width: 6rem; }
 .mod-header-metadata dt { color: var(--md-sys-color-on-surface-variant); font-size: 14px; }
 .mod-header-metadata dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 1200px) { .mod-detail-header > div:first-child { flex-basis: auto; } }
