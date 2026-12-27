@@ -829,7 +829,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await dialog.getByText("Rejected for test.").waitFor();
       await page.keyboard.press("Escape");
-      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      assert.equal(await dialog.count(), 0);
+      await page.getByText("Rejected for test.").waitFor({ state: "detached" });
       await openRow("Edit");
       assert.equal(await page.getByText("Rejected for test.").count(), 0);
       await page.keyboard.press("Escape");
@@ -857,7 +858,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await dialog.getByText("Rejected for test.").waitFor();
       await page.keyboard.press("Escape");
-      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      assert.equal(await dialog.count(), 0);
+      await page.getByText("Rejected for test.").waitFor({ state: "detached" });
       await openRow("Delete");
       assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate(node => node === document.activeElement));
       assert.equal(await dialog.getByRole("button", { name: "Save", exact: true }).count(), 0);

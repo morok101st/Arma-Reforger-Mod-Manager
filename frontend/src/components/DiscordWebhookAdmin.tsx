@@ -2,7 +2,7 @@ import React from "react";
 import { CheckSquare2, MinusSquare, Pencil, Plus, Send, Trash2, TriangleAlert, Webhook } from "lucide-react";
 
 import type { DiscordWebhook, Modset } from "../types";
-import { Dialog, DialogTabs, MemberChecklist, RowActions } from "./common";
+import { DialogPresence, Dialog, DialogTabs, MemberChecklist, RowActions } from "./common";
 
 export function DiscordWebhookAdmin({
   webhooks,
@@ -208,7 +208,7 @@ export function DiscordWebhookAdmin({
           </div>)}
       </section>
 
-      {showCreateDialog && (
+      <DialogPresence>{showCreateDialog && (
         <Dialog title="Add Discord webhook" initialFocusRef={createNameRef} onClose={closeCreate}>
           <form className="dialog-form" onSubmit={event => { handleCreate(event).catch(error => setFormError(message(error, "Could not add webhook."))); }}>
             {formError && <p className="error-box" role="alert">{formError}</p>}
@@ -242,9 +242,9 @@ export function DiscordWebhookAdmin({
             </div>
           </form>
         </Dialog>
-      )}
+      )}</DialogPresence>
 
-      {editWebhook && (
+      <DialogPresence>{editWebhook && (
         <Dialog title={`Edit webhook ${editWebhook.name}`} onClose={() => setEditWebhookId(null)}>
           <form className="dialog-form" onSubmit={event => { handleEdit(event).catch(error => setFormError(message(error, "Could not save webhook."))); }}>
             {formError && <p className="error-box" role="alert">{formError}</p>}
@@ -278,9 +278,9 @@ export function DiscordWebhookAdmin({
             </div>
           </form>
         </Dialog>
-      )}
+      )}</DialogPresence>
 
-      {deleteWebhook && (
+      <DialogPresence>{deleteWebhook && (
         <Dialog title={`Delete webhook ${deleteWebhook.name}`} onClose={() => setDeleteWebhookId(null)}>
           <div className="dialog-form">
             <div className="danger-callout">
@@ -314,7 +314,7 @@ export function DiscordWebhookAdmin({
             </div>
           </div>
         </Dialog>
-      )}
+      )}</DialogPresence>
     </>
   );
 }

@@ -6,7 +6,7 @@ import { Activity, ArrowRight, ChevronDown, Plus } from "lucide-react";
 
 import { formatDate, formatScheduleTime, getDashboardStats, modsetActivitySummary, UNKNOWN_VALUE } from "../lib/utils";
 import type { Mod, ModsetActivity, ModStatusFilter, SchedulerStatus } from "../types";
-import { Info, StatusIcon } from "./common";
+import { DisclosurePanel, Info, StatusIcon } from "./common";
 import { ExportOrderSection } from "./ExportOrderSection";
 import { getModsetSize } from "../lib/modsetSize";
 
@@ -154,9 +154,9 @@ export function Dashboard({
             <div className="compact-list" id={attentionListId}>
               {stats.attentionMods.slice(0, attentionPreviewSize).map(renderAttentionMod)}
               {stats.attentionMods.length > attentionPreviewSize && (
-                <div className="dashboard-disclosure attention-extra" inert={!showAllAttention} aria-hidden={!showAllAttention}>
-                  <div>{stats.attentionMods.slice(attentionPreviewSize).map(renderAttentionMod)}</div>
-                </div>
+                <DisclosurePanel className="dashboard-disclosure attention-extra" expanded={showAllAttention}>
+                  {stats.attentionMods.slice(attentionPreviewSize).map(renderAttentionMod)}
+                </DisclosurePanel>
               )}
             </div>
           ) : (
@@ -209,8 +209,7 @@ export function Dashboard({
             {isActivityExpanded ? "Collapse" : "Expand"}
           </button>
         </div>
-        <div ref={activityRef} className="dashboard-disclosure" id={activityContentId} inert={!isActivityExpanded} aria-hidden={!isActivityExpanded}>
-          <div>
+        <DisclosurePanel ref={activityRef} className="dashboard-disclosure" id={activityContentId} expanded={isActivityExpanded}>
             <ResourceStatus state={activityLoad} label="modset changes" />
             {activityLoad.loaded && !activityLoad.error && <>
             {modsetActivity.length > 0 ? (
@@ -251,8 +250,7 @@ export function Dashboard({
               </div>
             </div>
             </>}
-          </div>
-        </div>
+        </DisclosurePanel>
       </section>
     </>
   );

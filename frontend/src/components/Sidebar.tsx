@@ -2,7 +2,7 @@ import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
 import { Home, GitFork, Lock, Pin, SlidersHorizontal, X } from "lucide-react";
-import { CustomSelect, StatusIcon, UNKNOWN_VALUE } from "./common";
+import { DisclosurePanel, CustomSelect, StatusIcon, UNKNOWN_VALUE } from "./common";
 import type { Mod, ModStatusFilter, SortMode } from "../types";
 
 const statusOptions: { value: ModStatusFilter; label: string }[] = [
@@ -110,8 +110,7 @@ export function Sidebar({
         onSearchChange("");
       }} /></label>
     {isChildModset && <label className="checkbox-row child-mods-first" title="Show this child modset’s own mods before inherited parent mods. Sort by applies within each group."><input type="checkbox" checked={childModsFirst} onChange={event => onChildModsFirstChange(event.target.checked)} />Child mods first</label>}
-    <div id={filtersId} className="browser-filters" inert={!filtersOpen} aria-hidden={!filtersOpen}>
-      <div>
+    <DisclosurePanel id={filtersId} className="browser-filters" expanded={filtersOpen}>
       <div className="filter-row">
         <label>
           Filter
@@ -136,8 +135,7 @@ export function Sidebar({
           </div>
         </fieldset>
       </div>
-      </div>
-    </div>
+    </DisclosurePanel>
     <ResourceStatus state={loadState} label="mods" announce={false} />
     {loadState.loaded && !loadState.error && <>
     <div className="browser-results">

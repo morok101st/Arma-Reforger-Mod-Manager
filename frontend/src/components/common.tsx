@@ -48,15 +48,46 @@ export function RowActions({ label, children }: { label: string; children: React
   </div>;
 }
 
-export function Dialog({ title, children, onClose, initialFocusRef, open = true }: {
-  open?: boolean;
+export function DisclosurePanel({ expanded, children, className = "", id, ref }: {
+  expanded: boolean;
+  children: React.ReactNode;
+  className?: string;
+  id?: string;
+  ref?: React.Ref<HTMLDivElement>;
+}) {
+  return <div ref={ref} id={id} className={`disclosure-panel ${className}`} inert={!expanded} aria-hidden={!expanded}>
+    <div>{children}</div>
+  </div>;
+}
+
+const DialogContext = React.createContext<{
+  open: boolean;
+  ref: React.RefObject<HTMLDialogElement | null>;
+} | null>(null);
+
+// Keep the last dialog content during its exit, including dialogs owned by a wizard.
+export function DialogPresence({ children }: { children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDialogElement>(null);
+  const open = Boolean(children);
+  const mounted = useExitTransition(open, ref);
+  const [last, setLast] = React.useState({ open, children, key: 0 });
+  const content = open ? children : mounted ? last.children : null;
+  // Reopening during the fade must start a fresh form, not resume the old one.
+  const key = open && !last.open ? last.key + 1 : last.key;
+  if (open !== last.open || content !== last.children) setLast({ open, children: content, key });
+  if (!mounted) return null;
+  return <DialogContext.Provider key={key} value={{ open, ref }}>{content}</DialogContext.Provider>;
+}
+
+export function Dialog({ title, children, onClose, initialFocusRef }: {
   title: string;
   children: React.ReactNode;
   onClose: () => void;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
-  const dialogRef = React.useRef<HTMLDialogElement>(null);
-  const mounted = useExitTransition(open, dialogRef);
+  const presence = React.useContext(DialogContext);
+  if (!presence) throw new Error("Dialog requires DialogPresence");
+  const { open, ref: dialogRef } = presence;
   const titleId = React.useId();
   React.useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -76,7 +107,6 @@ export function Dialog({ title, children, onClose, initialFocusRef, open = true 
     };
   }, [initialFocusRef, open]);
 
-  if (!mounted) return null;
   return (
     <dialog ref={dialogRef} className="dialog-backdrop" aria-labelledby={titleId} inert={!open} aria-hidden={!open}
       onKeyDown={event => {

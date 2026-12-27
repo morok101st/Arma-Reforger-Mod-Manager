@@ -7,7 +7,7 @@ import { Copy, Download, Layers3, Pencil, Plus, Trash2, TriangleAlert } from "lu
 import type { GroupSummary, Modset } from "../types";
 import type { createApiClient } from "../lib/api";
 import { ModsetEditDialog } from "./ModsetEditDialog";
-import { CustomSelect, Dialog, ParentAccessNotice, RowActions } from "./common";
+import { DialogPresence, CustomSelect, Dialog, ParentAccessNotice, RowActions } from "./common";
 
 export function ModsetManagement({
   loadState,
@@ -137,7 +137,7 @@ export function ModsetManagement({
       {modsets.length > 0 && visibleModsets.length === 0 && <div className="modsets-empty"><h2 className="section-title">No matching modsets</h2><p className="muted">Try a different name or owner.</p><button className="secondary-button compact" type="button" onClick={() => setSearch("")}>Clear search</button></div>}
 
       </>}
-      {showCreateDialog && (
+      <DialogPresence>{showCreateDialog && (
         <Dialog title="Create modset" initialFocusRef={createNameRef} onClose={closeCreateDialog}>
           <form className="dialog-form parent-modset-form" onSubmit={handleCreate}>
             <ResourceStatus state={loadState} label="modsets" />
@@ -161,12 +161,12 @@ export function ModsetManagement({
             </div>
           </form>
         </Dialog>
-      )}
+      )}</DialogPresence>
 
-      {editModset && <ModsetEditDialog key={editModset.id} modset={editModset} modsets={modsets} groups={groups} groupsLoad={groupsLoad} modsetsLoad={loadState} api={api}
-        updateModset={updateModset} onClose={closeEditDialog} onSaved={onAccessChanged} />}
+      <DialogPresence>{editModset && <ModsetEditDialog key={editModset.id} modset={editModset} modsets={modsets} groups={groups} groupsLoad={groupsLoad} modsetsLoad={loadState} api={api}
+        updateModset={updateModset} onClose={closeEditDialog} onSaved={onAccessChanged} />}</DialogPresence>
 
-      {deleteModsetTarget && (
+      <DialogPresence>{deleteModsetTarget && (
         <Dialog title={`Delete modset ${deleteModsetTarget.name}`} onClose={() => setDeleteModsetId(null)}>
           <div className="dialog-form">
             <ResourceStatus state={loadState} label="modsets" />
@@ -203,7 +203,7 @@ export function ModsetManagement({
             </div>
           </div>
         </Dialog>
-      )}
+      )}</DialogPresence>
     </>
   );
 }

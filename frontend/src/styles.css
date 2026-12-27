@@ -29,6 +29,9 @@
   --space-5: 24px;
   --space-6: 32px;
   --control-height: 42px;
+  --interaction-ease: cubic-bezier(.23, 1, .32, 1);
+  --popup-motion: 160ms var(--interaction-ease);
+  --disclosure-motion: 200ms var(--interaction-ease);
   --shape-corner-sm: 6px;
   --shape-corner-md: 12px;
   --shape-corner-lg: 14px;
@@ -1569,7 +1572,6 @@ pre {
 @media (hover: hover) and (pointer: fine) {
   .chips button:hover { background-color: var(--md-sys-color-surface-hover); }
 }
-.mod-relationships .chips button { transition: background-color 140ms ease; }
 
 @media (pointer: coarse) {
   .chips button { min-height: 44px; }
@@ -2329,7 +2331,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .disclosure-chevron { flex-shrink: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .disclosure-chevron { transition: transform 160ms cubic-bezier(.16, 1, .3, 1); }
+  .disclosure-chevron, .audit-row-chevron { transition: transform 160ms cubic-bezier(.16, 1, .3, 1); }
 }
 
 [aria-expanded="true"] > .disclosure-chevron { transform: rotate(180deg); }
@@ -2609,17 +2611,30 @@ dialog.dialog-backdrop { width: 100%; height: 100dvh; max-width: none; max-heigh
 dialog.dialog-backdrop:not([open]) { display: none; }
 dialog.dialog-backdrop::backdrop { background: transparent; }
 @media (prefers-reduced-motion: no-preference) {
-  .mod-detail dialog.dialog-backdrop {
+  dialog.dialog-backdrop {
     transition: opacity 200ms ease-out, display 200ms allow-discrete, overlay 200ms allow-discrete;
   }
-  .mod-detail dialog.dialog-backdrop:not([open]) { opacity: 0; pointer-events: none; }
-  .select-popup[data-animated] {
-    transition: opacity 160ms ease-out, scale 160ms cubic-bezier(.23, 1, .32, 1);
+  dialog.dialog-backdrop:not([open]) { opacity: 0; pointer-events: none; }
+  .select-popup, .modset-more > div {
+    transition: opacity var(--popup-motion), scale var(--popup-motion);
   }
-  .select-popup[data-animated][inert] { opacity: 0; scale: .97; pointer-events: none; }
+  .modset-more > div { transform-origin: top right; }
+  .modset-more[data-placement="up"] > div { transform-origin: bottom right; }
+  .select-popup[inert], .modset-more:not([open]) > div { opacity: 0; scale: .97; pointer-events: none; }
+  .modset-more::details-content { transition: content-visibility var(--popup-motion) allow-discrete; }
+  @supports (interpolate-size: allow-keywords) {
+    .audit-row::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      height: 0;
+      opacity: 0;
+      transition: height var(--disclosure-motion), opacity var(--disclosure-motion), content-visibility var(--disclosure-motion) allow-discrete;
+    }
+    .audit-row[open]::details-content { height: auto; opacity: 1; }
+  }
   @starting-style {
-    .mod-detail dialog.dialog-backdrop[open] { opacity: 0; }
-    .select-popup[data-animated] { opacity: 0; scale: .97; }
+    dialog.dialog-backdrop[open] { opacity: 0; }
+    .select-popup, .modset-more[open] > div { opacity: 0; scale: .97; }
   }
 }
 .dialog-panel { min-width: 0; }
@@ -2861,30 +2876,28 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 }
 .dashboard-grid .compact-list button + button { border-top: 1px solid var(--md-sys-color-outline-variant); }
 .dashboard-grid .attention-extra button:first-child { border-top: 1px solid var(--md-sys-color-outline-variant); }
-:is(.dashboard-disclosure, .changelog-disclosure, .browser-filters) {
+.disclosure-panel {
   display: grid;
   grid-template-rows: 1fr;
   min-width: 0;
 }
-:is(.dashboard-disclosure, .changelog-disclosure, .browser-filters) > div { min-height: 0; min-width: 0; overflow: clip; }
+.disclosure-panel > div { min-height: 0; min-width: 0; overflow: clip; }
 .dashboard-disclosure:not(.attention-extra) > div > :first-child { margin-top: var(--space-4); }
 .dashboard-disclosure :focus-visible { outline-offset: -3px; }
 .attention-extra > div { display: grid; align-content: start; }
-:is(.dashboard-disclosure, .changelog-disclosure, .browser-filters)[inert] { grid-template-rows: 0fr; opacity: 0; }
+.disclosure-panel[inert] { grid-template-rows: 0fr; opacity: 0; }
 .modset-size-tooltip[aria-hidden="true"] { visibility: hidden; opacity: 0; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
   .dashboard-grid .compact-list button:hover { background-color: var(--md-sys-color-surface-hover); }
 }
-.dashboard-grid :is(.compact-list button, .health-summary):active,
-.mod-relationships .chips button:active {
+:is(.compact-list button, .chips button, .health-summary):active {
   background-color: color-mix(in srgb, var(--md-sys-color-surface-hover) 94%, var(--md-sys-color-on-surface));
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dashboard-grid, .dashboard-stats, .dashboard-disclosure, .changelog-disclosure, .browser-filters { --interaction-ease: cubic-bezier(.23, 1, .32, 1); }
-  :is(.dashboard-disclosure, .changelog-disclosure, .browser-filters) {
-    transition: grid-template-rows 200ms var(--interaction-ease), opacity 200ms var(--interaction-ease), margin-top 200ms var(--interaction-ease);
+  .disclosure-panel {
+    transition: grid-template-rows var(--disclosure-motion), opacity var(--disclosure-motion), margin-top var(--disclosure-motion);
   }
-  .dashboard-grid .compact-list button { transition: background-color 140ms ease; }
+  .compact-list button, .chips button { transition: background-color 140ms ease; }
   .dashboard-grid .health-summary { transition: transform 160ms var(--interaction-ease); }
   .dashboard-grid .health-summary:active:not(:focus-visible) { transform: scale(.98); }
   @media (hover: hover) and (pointer: fine) {

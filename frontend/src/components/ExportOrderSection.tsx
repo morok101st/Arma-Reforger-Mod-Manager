@@ -1,3 +1,4 @@
+import { DisclosurePanel } from "./common";
 import React from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronsDown, ChevronsUp, GitFork, GripVertical, RotateCcw, TriangleAlert } from "lucide-react";
 
@@ -217,8 +218,8 @@ export function ExportOrderSection({
         </div>
       </div>
 
-      <div ref={contentRef} className="dashboard-disclosure" id={contentId} inert={!isExpanded} aria-hidden={!isExpanded}>
-        <div><div className="export-order-content">
+      <DisclosurePanel ref={contentRef} className="dashboard-disclosure" id={contentId} expanded={isExpanded}>
+        <div className="export-order-content">
           <p className="muted export-order-hint">{followsParent ? "Only local mods can be moved. " : ""}Changes save automatically.</p>
           {saveError && (
             <div className="status-band update_available" role="alert">
@@ -344,8 +345,8 @@ export function ExportOrderSection({
           ) : (
             <p className="muted">No mods with an installed version are included in the export for this modset.</p>
           )}
-        </div></div>
-      </div>
+        </div>
+      </DisclosurePanel>
     </section>
   );
 }

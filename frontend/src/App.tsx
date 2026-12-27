@@ -9,7 +9,7 @@ import { LoginForm } from "./components/LoginForm";
 import { ModDetail } from "./components/ModDetail";
 import { ModSelectionConnector } from "./components/ModSelectionConnector";
 import { ModsetManagement } from "./components/ModsetManagement";
-import { CustomSelect, focusableElements } from "./components/common";
+import { DialogPresence, CustomSelect, focusableElements } from "./components/common";
 import { ResourceStatus } from "./components/ResourceStatus";
 import { ReleaseInfo } from "./components/ReleaseInfo";
 import { ReviewUpdatesDialog, versionUpdateCandidates } from "./components/ReviewUpdatesDialog";
@@ -218,7 +218,7 @@ export function App() {
         onClose={closeSidebar}
       />}
 
-      {view.showAddModDialog && (
+      <DialogPresence>{view.showAddModDialog && (
         <AddModDialog
           modsetsLoad={modsets.loadState}
           loading={actions.loading}
@@ -227,7 +227,7 @@ export function App() {
           onClose={view.closeAddModDialog}
           onSubmit={actions.addMod}
         />
-      )}
+      )}</DialogPresence>
 
       <section className="detail" id="workspace-content" tabIndex={-1} aria-label="Workspace content" ref={detailRef}>
         {!view.showModsetAdmin && !view.showUserAdmin && <header className={`workspace-toolbar${!view.showDashboard && mods.selected ? " workspace-toolbar-mod-detail" : ""}`}>
@@ -247,7 +247,7 @@ export function App() {
             <button className="primary-button compact" type="button" disabled={!canEdit || actions.loading} title={activeModset && !activeModset.can_edit ? "You need write access to add mods." : undefined} onClick={handleShowAddMod}><Plus size={16} /> Add mod</button>
           </div>
         </header>}
-        {view.showDashboard && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
+        <DialogPresence>{view.showDashboard && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
           modsetName={activeModset.name}
           parentName={activeModset.parent_modset_name}
           inheritedCount={mods.mods.filter(mod => mod.status === "UPDATE_AVAILABLE" && mod.parent_modset_id).length}
@@ -263,7 +263,7 @@ export function App() {
             }
             return result;
           }}
-        />}
+        />}</DialogPresence>
         {view.showDashboard && updateNotice && updateNotice.modsetId === activeModset?.id &&
           <p className="muted" role="status">{updateNotice.count === 1 ? "1 mod updated." : `${updateNotice.count} mods updated.`}</p>}
         {actions.exportNotice && !view.showUserAdmin && <p className="muted" role="status">{actions.exportNotice}</p>}

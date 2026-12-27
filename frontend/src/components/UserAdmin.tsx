@@ -6,7 +6,7 @@ import { ChevronDown, Pencil, Plus, RefreshCw, Save, Trash2, Users, UsersRound, 
 
 import { auditActionLabel, auditDetailRows, auditEntityLine, auditFilterLabel, auditSeverity, formatDate } from "../lib/utils";
 import type { AuditFilter, AuditLog, AuthUser, DiscordWebhook, Modset, UserAccount, UserRole } from "../types";
-import { CustomSelect, Dialog, DialogTabs, Info, MemberChecklist, RowActions } from "./common";
+import { DialogPresence, CustomSelect, Dialog, DialogTabs, Info, MemberChecklist, RowActions } from "./common";
 import { DiscordWebhookAdmin } from "./DiscordWebhookAdmin";
 import type { UserGroup } from "../types";
 import type { SyncAccessOverview } from "../lib/api";
@@ -236,7 +236,7 @@ export function UserAdmin({
             <p className="muted">This account signs in through OIDC and has no local ARMM password.</p>
           </div>
         )}
-        {showPasswordDialog && <Dialog title="Change password" initialFocusRef={currentPasswordRef} onClose={closePasswordDialog}>
+        <DialogPresence>{showPasswordDialog && <Dialog title="Change password" initialFocusRef={currentPasswordRef} onClose={closePasswordDialog}>
           <form className="dialog-form" onSubmit={event => { handleOwnPasswordChange(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not change password.")); }}>
             <label>
               Current password
@@ -256,7 +256,7 @@ export function UserAdmin({
               <button className="primary-button compact" disabled={loading || !currentPassword || newOwnPassword.length < 12 || !repeatedPassword}>Change password</button>
             </div>
           </form>
-        </Dialog>}
+        </Dialog>}</DialogPresence>
       </section>}
 
       {currentUser.role === "admin" && (
@@ -321,7 +321,7 @@ export function UserAdmin({
             testDiscordWebhook={testDiscordWebhook}
           />}</>}
 
-          {showCreateUserDialog && (
+          <DialogPresence>{showCreateUserDialog && (
             <Dialog title="Create user" initialFocusRef={createNameRef} onClose={closeCreateUser}>
               <form className="dialog-form" onSubmit={event => { handleCreateUser(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not create user.")); }}>
                 {formError && <p className="error-box" role="alert">{formError}</p>}
@@ -361,9 +361,9 @@ export function UserAdmin({
                 </div>
               </form>
             </Dialog>
-          )}
+          )}</DialogPresence>
 
-          {editUser && (
+          <DialogPresence>{editUser && (
             <Dialog title={`Edit user ${editUser.username}`} onClose={() => setEditUserId(null)}>
               <form className="dialog-form" onSubmit={event => { handleEditUser(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not save user.")); }}>
                 {formError && <p className="error-box" role="alert">{formError}</p>}
@@ -433,9 +433,9 @@ export function UserAdmin({
                 </div>
               </form>
             </Dialog>
-          )}
+          )}</DialogPresence>
 
-          {deleteTarget && (
+          <DialogPresence>{deleteTarget && (
             <Dialog title={`Delete user ${deleteTarget.username}`} onClose={() => setDeleteUserId(null)}>
               <div className="dialog-form">
                 {Boolean(ownedModsets) && <div className="danger-callout">
@@ -468,7 +468,7 @@ export function UserAdmin({
                 </div>
               </div>
             </Dialog>
-          )}
+          )}</DialogPresence>
 
           {effectiveSection === "audit" && <section className="content-section admin-section">
             <div className="section-title-row">

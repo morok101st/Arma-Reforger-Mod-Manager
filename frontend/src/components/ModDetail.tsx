@@ -3,7 +3,7 @@ import { ChevronRight, Copy, ExternalLink, RefreshCw, Save, Trash2, CheckCircle2
 
 import { compareByName, dependencyKey, dependencyTargetsMod, formatDate, UNKNOWN_VALUE } from "../lib/utils";
 import type { ChangelogEntry, Dependency, Mod } from "../types";
-import { CustomSelect, Dialog, StatusIcon, statusLabel } from "./common";
+import { DisclosurePanel, DialogPresence, CustomSelect, Dialog, StatusIcon, statusLabel } from "./common";
 
 const versionMessages = {
   noCopy: "JSON copy requires an installed version.",
@@ -234,7 +234,8 @@ export function ModDetail({
         {!compactLayout && <div className="actions">{versionActions}{removeAction}</div>}
       </header>
 
-        <Dialog open={showDeleteDialog} title="Remove mod" onClose={() => setShowDeleteDialog(false)}>
+      <DialogPresence>{showDeleteDialog && (
+        <Dialog title="Remove mod" onClose={() => setShowDeleteDialog(false)}>
           <div className="dialog-form">
             {Boolean(selected.child_modsets_count) && <p className="error-box">Removing this parent mod also removes it from {selected.child_modsets_count} {selected.child_modsets_count === 1 ? "child modset" : "child modsets"}. Their export order for other mods stays unchanged.</p>}
             {selected.delete_blocked ? (
@@ -323,8 +324,10 @@ export function ModDetail({
             )}
           </div>
         </Dialog>
+      )}</DialogPresence>
 
-        <Dialog open={showDeactivateDialog} title="Dependency follow-up" onClose={() => setShowDeactivateDialog(false)}>
+      <DialogPresence>{showDeactivateDialog && (
+        <Dialog title="Dependency follow-up" onClose={() => setShowDeactivateDialog(false)}>
           <div className="dialog-form">
             {orphanedDependencyCandidates.length > 0 ? (
               <>
@@ -392,6 +395,7 @@ export function ModDetail({
             )}
           </div>
         </Dialog>
+      )}</DialogPresence>
       <section className="mod-version-section" aria-label="Versions">
         {Boolean(selected.child_modsets_count) && <p className="muted">This is a parent modset. Installed version changes also apply to {selected.child_modsets_count} {selected.child_modsets_count === 1 ? "child modset" : "child modsets"}.</p>}
         <div className={`mod-version-status ${selected.status.toLowerCase()}`}>
@@ -417,7 +421,6 @@ export function ModDetail({
         <label>
           Set installed version
           <CustomSelect<string>
-            animatePopup
             value={installedVersionEdit}
             options={installedVersionOptions}
             onChange={setInstalledVersionEdit}
@@ -545,8 +548,7 @@ function ChangelogItem({
           <small>Last modified {formatDate(entry.lastModifiedAt) ?? UNKNOWN_VALUE}</small>
         </span>
       </button>
-      <div className="changelog-disclosure" id={contentId} inert={!expanded} aria-hidden={!expanded}>
-        <div>
+      <DisclosurePanel className="changelog-disclosure" id={contentId} expanded={expanded}>
           <div className="changelog-lines">
             {entry.lines.length > 0 ? entry.lines.map((line, index) => (
               <p className={line.endsWith(":") ? "changelog-label" : ""} key={`${entry.version}-${index}`}>
@@ -554,8 +556,7 @@ function ChangelogItem({
               </p>
             )) : <p className="muted">No notes for this version.</p>}
           </div>
-        </div>
-      </div>
+      </DisclosurePanel>
     </article>
   );
 }

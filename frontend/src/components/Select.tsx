@@ -3,8 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { useExitTransition } from "../hooks/useExitTransition";
 
-export function CustomSelect<T extends string | number>({ value, options, onChange, disabled = false, ariaLabel, initialDialogFocus, animatePopup = false }: {
-  animatePopup?: boolean;
+export function CustomSelect<T extends string | number>({ value, options, onChange, disabled = false, ariaLabel, initialDialogFocus }: {
   value: T;
   options: Array<{ value: T; label: string }>;
   onChange: (value: T) => void;
@@ -16,7 +15,7 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
   const popupRef = React.useRef<HTMLDivElement>(null);
   const listId = React.useId();
   const [open, setOpen] = React.useState(false);
-  const popupMounted = useExitTransition(animatePopup && open, popupRef);
+  const popupMounted = useExitTransition(open, popupRef);
   const [active, setActive] = React.useState(0);
   const [placement, setPlacement] = React.useState<React.CSSProperties>({});
   const [container, setContainer] = React.useState<Element | null>(null);
@@ -111,8 +110,8 @@ export function CustomSelect<T extends string | number>({ value, options, onChan
       }}>
       <span>{selected?.label ?? "No options"}</span><ChevronDown size={16} aria-hidden="true" />
     </button>
-    {(open || popupMounted) && container && createPortal(<div ref={popupRef} id={listId} role="listbox" aria-label={ariaLabel}
-      inert={!open} aria-hidden={!open} className="select-popup" data-animated={animatePopup || undefined} style={placement}>
+    {popupMounted && container && createPortal(<div ref={popupRef} id={listId} role="listbox" aria-label={ariaLabel}
+      inert={!open} aria-hidden={!open} className="select-popup" style={placement}>
       {options.map((option, index) => <div key={String(option.value)} id={`${listId}-${index}`} role="option" aria-selected={value === option.value}
         className="select-option" data-active={active === index} data-index={index}
         onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => { choose(index); triggerRef.current?.focus(); }}>

@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 
 import type { useGroups } from "../hooks/useGroups";
 import type { UserAccount, UserGroup } from "../types";
-import { Dialog, DialogTabs, MemberChecklist, RowActions } from "./common";
+import { DialogPresence, Dialog, DialogTabs, MemberChecklist, RowActions } from "./common";
 
 export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; data: ReturnType<typeof useGroups>; users: UserAccount[] }) {
   const createNameRef = React.useRef<HTMLInputElement>(null);
@@ -82,7 +82,7 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
     {data.groups.length > 0 && visibleGroups.length === 0 && <p className="muted">No groups match this search.</p>}
     {!data.groups.length && <p className="muted">No groups yet. Create a group, add members, then grant access in Edit modset.</p>}
     </>}
-    {editing && <Dialog title={editing === "new" ? "Create group" : `Edit group ${editing.name}`} initialFocusRef={editing === "new" ? createNameRef : undefined} onClose={() => setEditing(null)}>
+    <DialogPresence>{editing && <Dialog title={editing === "new" ? "Create group" : `Edit group ${editing.name}`} initialFocusRef={editing === "new" ? createNameRef : undefined} onClose={() => setEditing(null)}>
       <form className="dialog-form group-edit-form" onSubmit={event => { submit(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not save group.")); }}>
         <ResourceStatus state={usersLoad} label="group members" />
         {data.loadState.error && <ResourceStatus state={data.loadState} label="groups" />}
@@ -104,8 +104,8 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
           <button className="primary-button compact" disabled={data.loading || !usersLoad.loaded || Boolean(usersLoad.error) || !data.loadState.loaded || Boolean(data.loadState.error) || !name.trim() || !changed}>{editing === "new" ? "Create" : "Save"}</button>
         </div>
       </form>
-    </Dialog>}
-    {deleteTarget && <Dialog title={`Delete group ${deleteTarget.name}`} onClose={() => setDeleteTarget(null)}>
+    </Dialog>}</DialogPresence>
+    <DialogPresence>{deleteTarget && <Dialog title={`Delete group ${deleteTarget.name}`} onClose={() => setDeleteTarget(null)}>
       <div className="dialog-form">
         {(deleteMembers > 0 || Boolean(deleteOverview?.modset_grants.length)) && <div className="danger-callout">
           <TriangleAlert className="status-icon warn" size={20} />
@@ -128,6 +128,6 @@ export function GroupAdmin({ data, users, usersLoad }: { usersLoad: LoadState; d
           }}>Delete</button>
         </div>
       </div>
-    </Dialog>}
+    </Dialog>}</DialogPresence>
   </section>;
 }
