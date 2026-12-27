@@ -2,7 +2,7 @@ import type { UserAccountUpdate } from "../types";
 import type { GroupPermission } from "../types";
 import React from "react";
 
-import type { DiscordWebhook, Mod, Modset, ModsetExport, ThemePreference, UserAccount } from "../types";
+import type { DiscordWebhook, Mod, Modset, ModsetExport, ThemePreference, UserAccount, AccentColor } from "../types";
 import { useAsyncAction } from "./useAsyncAction";
 import type { ImportEntry } from "../lib/modsetImport";
 
@@ -20,6 +20,7 @@ export function useAppActions({
     api: {
       changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<unknown>;
       updateThemePreference: (themePreference: ThemePreference) => Promise<unknown>;
+      updateAccentColor: (accentColor: AccentColor) => Promise<unknown>;
     };
     login: (username: string, password: string) => Promise<unknown>;
     logout: () => Promise<void>;
@@ -110,6 +111,13 @@ export function useAppActions({
         },
         { rethrow: true },
       );
+    },
+    [action, auth],
+  );
+
+  const updateAccentColor = React.useCallback(
+    async (accentColor: AccentColor) => {
+      await action.run(async () => auth.setAuthUser(await auth.api.updateAccentColor(accentColor)));
     },
     [action, auth],
   );
@@ -276,6 +284,7 @@ export function useAppActions({
     logout,
     changeOwnPassword,
     updateThemePreference,
+    updateAccentColor,
     createUser,
     createDiscordWebhook,
     updateUserAccount,

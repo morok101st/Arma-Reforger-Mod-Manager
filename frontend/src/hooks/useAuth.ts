@@ -41,8 +41,15 @@ export function useAuth(onUnauthorized: () => void) {
       signedIn.current = true;
       setLoginNotice(null);
       setThemePreference(authUser.theme_preference);
+      setAccentColor(authUser.accent_color ?? "green");
     }
   }, [authUser]);
+
+  // Kept after sign-out, like the theme, so the sign-in page does not change color.
+  const [accentColor, setAccentColor] = React.useState<NonNullable<AuthUser["accent_color"]>>("green");
+  React.useEffect(() => {
+    document.documentElement.dataset.accent = authUser?.accent_color ?? accentColor;
+  }, [authUser?.accent_color, accentColor]);
 
   React.useEffect(() => {
     document.documentElement.dataset.theme = authUser?.theme_preference ?? themePreference;

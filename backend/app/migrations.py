@@ -289,6 +289,9 @@ def _migrate_users(engine: Engine, inspector) -> None:
     elif engine.dialect.name == "postgresql":
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE users ALTER COLUMN theme_preference SET DEFAULT 'dark'"))
+    if "accent_color" not in user_columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE users ADD COLUMN accent_color VARCHAR(16) NOT NULL DEFAULT 'green'"))
     if "session_version" not in user_columns:
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0"))

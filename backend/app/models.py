@@ -84,6 +84,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(24), default="user", server_default="user", index=True)
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     theme_preference: Mapped[str] = mapped_column(String(16), default="dark", server_default="dark")
+    accent_color: Mapped[str] = mapped_column(String(16), default="green", server_default="green")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     active_modset_id: Mapped[int | None] = mapped_column(ForeignKey("modsets.id", ondelete="SET NULL"), nullable=True, index=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

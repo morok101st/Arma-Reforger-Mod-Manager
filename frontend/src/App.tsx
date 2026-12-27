@@ -360,6 +360,7 @@ export function App() {
             auditFilter={admin.auditFilter}
             onAuditFilterChange={admin.changeAuditFilter}
             changeOwnPassword={actions.changeOwnPassword}
+            updateAccentColor={actions.updateAccentColor}
             createDiscordWebhook={actions.createDiscordWebhook}
             createUser={actions.createUser}
             updateDiscordWebhook={actions.updateDiscordWebhook}
