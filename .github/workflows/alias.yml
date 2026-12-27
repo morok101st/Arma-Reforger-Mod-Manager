@@ -1,0 +1,38 @@
+name: Set 101st image alias
+
+# Points the 101st tag at an already published version, for example after a
+# release that did not set it or to go back to an earlier one.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published version, for example 1.2.0"
+        required: true
+
+permissions:
+  packages: write
+
+jobs:
+  alias:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Move the alias
+        env:
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must look like 1.2.0"; exit 1; }
+          for component in backend frontend reforger-cli; do
+            image="ghcr.io/${IMAGE_OWNER}/armm-${component}"
+            docker buildx imagetools create --tag "${image}:101st" "${image}:${VERSION}"
+          done

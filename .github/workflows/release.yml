@@ -97,8 +97,7 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/armm-reforger-cli:${{ steps.version.outputs.version }}
             ghcr.io/${{ github.repository_owner }}/armm-reforger-cli:latest
 
-      - name: Publish 101st image aliases for 1.1.4
-        if: github.ref_name == 'v1.1.4'
+      - name: Publish 101st image aliases
         env:
           IMAGE_OWNER: ${{ github.repository_owner }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
