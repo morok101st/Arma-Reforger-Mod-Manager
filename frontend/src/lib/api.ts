@@ -1,3 +1,4 @@
+import type { ImportCheck, ImportEntry } from "./modsetImport";
 import type { UserAccountUpdate } from "../types";
 import type {
   ModRefreshJob,
@@ -231,6 +232,18 @@ export function createApiClient(onUnauthorized?: () => void) {
     async listModsets() {
       const response = await request("/modsets");
       return readJsonOrThrow<Modset[]>(response, "Could not load modsets.");
+    },
+    async isModsetNameAvailable(name: string) {
+      const response = await request(`/modsets/import/name-available?name=${encodeURIComponent(name)}`);
+      return (await readJsonOrThrow<{ available: boolean }>(response, "Could not check the name.")).available;
+    },
+    async validateModsetImport(modIds: string[]) {
+      const response = await request("/modsets/import/validate", { method: "POST", json: { mod_ids: modIds } });
+      return readJsonOrThrow<ImportCheck[]>(response, "Could not validate the list.");
+    },
+    async importModset(name: string, mods: ImportEntry[]) {
+      const response = await request("/modsets/import", { method: "POST", json: { name, mods: mods.map(({ modId, version }) => ({ modId, version })) } });
+      return readJsonOrThrow<Modset>(response, "Could not import the modset.");
     },
     async createModset(name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") {
       const response = await request("/modsets", { method: "POST", json: { name, parent_modset_id: parentModsetId ?? null, order_mode: orderMode ?? "parent" } });

@@ -280,6 +280,10 @@ def _build_copy_name(db: Session, base_name: str) -> str:
         index += 1
 
 
+def modset_read(db: Session, modset: ModSet, user: User) -> ModSetRead:
+    return _modset_to_read(db, modset, user)
+
+
 def _modset_to_read(db: Session, modset: ModSet, user: User) -> ModSetRead:
     source_ids = [modset.id] + ([modset.base_modset_id] if modset.base_modset_id else [])
     tracked_mods_count = db.scalar(select(func.count(func.distinct(UserMod.mod_id))).where(UserMod.modset_id.in_(source_ids))) or 0

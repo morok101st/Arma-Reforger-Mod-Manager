@@ -333,6 +333,7 @@ export function App() {
             createModset={actions.createModset}
             updateModset={actions.updateModset}
             duplicateModset={actions.duplicateModset}
+            importModset={actions.importModset}
             deleteModset={actions.deleteModset}
             activateModset={activateAndOpenModset}
             exportModset={actions.exportModset}

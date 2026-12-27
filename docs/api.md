@@ -62,6 +62,12 @@ Export uses `GET /api/modsets/{modset_id}/export`. Entries are `{modId, name, ve
 
 Modset activity and administrator audit reads support `limit`/`offset`. Audit category filters in the UI are client-side. Browser navigation uses `modset`, while the API uses `modset_id`; see [URL examples](user-guide.md#links-keyboard-access-and-recovery).
 
+## Modset import
+
+Import is two steps and needs a login. `POST /api/modsets/import/validate` with `{ "mod_ids": [...] }` checks up to 8 mods per request against the Workshop (at most 8 Workshop lookups at once across all requests) and returns `modId`, `status` (`ok`, `not_found`, `unavailable`), `source` (`database` if a modset already uses the mod, else `workshop`), `name`, `latest_version`, known `versions` and `dependencies` for each. `GET /api/modsets/import/name-available?name=...` returns `{ "available": true }`. Metadata checked within the last 24 hours is reused. Validate the listed mods first, then the dependencies they return.
+
+`POST /api/modsets/import` with `{ "name": "Server A", "mods": [{ "modId": "...", "version": "1.0.0" }] }` creates a private modset in one step without contacting the Workshop. It accepts exported entries, up to 1000; `version` is optional and must be three numbers such as `1.0.0` if set. It returns 409 if the name exists or a mod has not been validated, and 422 for duplicate or malformed IDs.
+
 ## Sync access
 
 Version 0.2.8 adds export-only bearer keys and `armm-sync.json` with a server-generated `exportPath`. Starting in 1.1.0, administrators can enable a valid existing key and renew a key through separate endpoints. See [sync access](sync-access.md) for authentication, endpoints, import fields and parent/child permissions. Existing session-authenticated routes retain their permissions.

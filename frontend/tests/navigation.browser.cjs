@@ -1200,6 +1200,67 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await start("?modset=1&mod=ABC");
       await fills(page.getByRole("button", { name: "Check updates", exact: true }), page.locator(".mod-version-actions"));
     });
+    await test("a pasted modset is validated, then imported", async ({ page, start }) => {
+      const imports = [];
+      await page.route("**/api/modsets/import/validate", (route) => route.fulfill({ json: route.request().postDataJSON().mod_ids.map((modId) => ({
+        modId, status: modId === "MISSING" ? "not_found" : "ok", name: modId, latest_version: "1.0.0", versions: modId === "ALPHA" ? ["0.9.0"] : [], source: modId === "BRAVO" ? "database" : "workshop", dependencies: modId === "ALPHA" ? ["DEPEND"] : [],
+      })) }));
+      await page.route("**/api/modsets/import/name-available?*", (route) => route.fulfill({ json: { available: new URL(route.request().url()).searchParams.get("name") !== "Operations" } }));
+      await page.route("**/api/modsets/import", (route) => {
+        imports.push(route.request().postDataJSON());
+        return imports.length === 1 ? route.fulfill({ status: 409, json: { detail: "Modset name already exists" } })
+          : route.fulfill({ status: 201, json: { id: 1, name: "Operations" } });
+      });
+      for (const width of [1440, 390]) {
+        imports.length = 0;
+        await page.setViewportSize({ width, height: 900 });
+        await start("?view=modsets");
+        await page.getByRole("button", { name: "Import modset", exact: true }).click();
+        const dialog = page.getByRole("dialog");
+        const json = dialog.getByLabel("Modset JSON");
+        const nameField = dialog.getByLabel("Name", { exact: true });
+        const submit = dialog.getByRole("button", { name: "Import", exact: true });
+        const validate = dialog.getByRole("button", { name: "Validate", exact: true });
+        const back = dialog.getByRole("button", { name: "Back", exact: true });
+        const actionsTop = async () => (await dialog.locator(".dialog-actions").boundingBox()).y;
+        await page.waitForTimeout(250);
+        const top = await actionsTop();
+        await nameField.fill("Operations");
+        await json.fill(JSON.stringify([{ modId: "MISSING", name: "Gone", version: "1.0.0" }]));
+        await dialog.getByText("A modset with this name already exists.").waitFor();
+        assert(await validate.isDisabled(), "a taken name must block the next step");
+        assert.equal(await actionsTop(), top);
+        await nameField.fill("Imported");
+        await validate.click();
+        await dialog.getByText("Gone (MISSING): not found in the Workshop.").waitFor();
+        // Within the second step the footer stays where it is, whatever the result.
+        const stepTwoTop = await actionsTop();
+        await dialog.getByRole("button", { name: "Validate again", exact: true }).waitFor();
+        await back.click();
+        await json.fill(JSON.stringify([{ modId: "BRAVO" }, { modId: "alpha", version: "8.0.0" }]));
+        await validate.click();
+        const rows = dialog.getByRole("list", { name: "Checked mods" }).getByRole("listitem");
+        await dialog.getByText("2 mods ready: 1 with a version, 1 without.").waitFor();
+        await dialog.getByText("1 further dependency is tracked without a version.").waitFor();
+        await dialog.getByText("1 already in a modset, 2 new from the Workshop.").waitFor();
+        await dialog.getByText("1 warning, listed first. You can still import.").waitFor();
+        assert.match(await rows.first().innerText(), /ALPHA[\s\S]*Version 8\.0\.0[\s\S]*not listed[\s\S]*Workshop/);
+        assert.match(await rows.nth(1).innerText(), /BRAVO[\s\S]*No installed version[\s\S]*Database/);
+        assert.equal(await rows.count(), 3);
+        assert.equal(await actionsTop(), stepTwoTop);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await back.click();
+        assert.equal(await nameField.inputValue(), "Imported");
+        await validate.click();
+        await submit.click();
+        await dialog.getByRole("alert").filter({ hasText: "Modset name already exists" }).waitFor();
+        await submit.click();
+        await dialog.waitFor({ state: "detached" });
+        await page.getByText("Modset imported.", { exact: true }).waitFor();
+        assert.deepEqual(imports[1], { name: "Imported", mods: [{ modId: "BRAVO", version: null }, { modId: "ALPHA", version: "8.0.0" }] });
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],
