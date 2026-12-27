@@ -1,5 +1,5 @@
 import { useRowFeedback } from "../hooks/useRowFeedback";
-import type { UserAccountUpdate } from "../types";
+import type { UserAccountUpdate, AccentColor } from "../types";
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
@@ -13,6 +13,11 @@ import type { UserGroup } from "../types";
 import type { SyncAccessOverview } from "../lib/api";
 
 const roleLabels: Record<UserRole, string> = { user: "User", admin: "Admin" };
+
+const ACCENT_COLORS: { value: AccentColor; label: string; swatch: string }[] = [
+  { value: "green", label: "Green", swatch: "#2f6f5f" },
+  { value: "blue", label: "Blue", swatch: "#2f5fd0" },
+];
 
 export type AdminSection = "account" | "users" | "groups" | "discord" | "sync" | "audit";
 
@@ -36,6 +41,7 @@ export function UserAdmin({
   auditFilter,
   onAuditFilterChange,
   changeOwnPassword,
+  updateAccentColor,
   createDiscordWebhook,
   createUser,
   updateDiscordWebhook,
@@ -69,6 +75,7 @@ export function UserAdmin({
   auditFilter: AuditFilter;
   onAuditFilterChange: (filter: AuditFilter) => void;
   changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  updateAccentColor: (accentColor: AccentColor) => Promise<void>;
   createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
   createUser: (username: string, password: string, role: UserRole) => Promise<UserAccount>;
   updateDiscordWebhook: (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => Promise<unknown>;
@@ -246,6 +253,22 @@ export function UserAdmin({
             <p className="muted">This account signs in through OIDC and has no local ARMM password.</p>
           </div>
         )}
+        {/* The accent only exists in light mode. */}
+        {currentUser.theme_preference === "light" && (
+          <div className="content-section">
+            <h2 className="section-title">Appearance</h2>
+            <fieldset className="accent-picker" aria-describedby="accent-hint">
+              <legend>Accent color</legend>
+              {ACCENT_COLORS.map(option => <label key={option.value}>
+                <input type="radio" name="accent-color" value={option.value} checked={(currentUser.accent_color ?? "green") === option.value} onChange={() => { updateAccentColor(option.value).catch(() => null); }} />
+                <span className="accent-swatch" style={{ background: option.swatch }} aria-hidden="true" />
+                {option.label}
+              </label>)}
+            </fieldset>
+            <p className="muted" id="accent-hint">Applies to light mode.</p>
+          </div>
+        )}
+
         <DialogPresence>{showPasswordDialog && <Dialog title="Change password" initialFocusRef={currentPasswordRef} onClose={closePasswordDialog}>
           <form className="dialog-form" onSubmit={event => { handleOwnPasswordChange(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not change password.")); }}>
             <label>

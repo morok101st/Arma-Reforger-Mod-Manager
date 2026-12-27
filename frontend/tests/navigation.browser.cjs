@@ -1261,6 +1261,26 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       }
     });
+    await test("the accent color is chosen in the account settings and applies to light mode", async ({ page, start }) => {
+      const me = { id: 1, username: "admin", role: "admin", theme_preference: "light", accent_color: "green", active_modset_id: 1, auth_provider: "local", has_local_password: true };
+      await page.route("**/api/auth/me", (route) => route.fulfill({ json: me }));
+      await page.route("**/api/auth/accent", (route) => {
+        me.accent_color = route.request().postDataJSON().accent_color;
+        return route.fulfill({ json: me });
+      });
+      await start("?view=account");
+      const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--md-sys-color-primary").trim());
+      assert(await page.getByRole("radio", { name: "Green" }).isChecked());
+      assert.equal(await primary(), "#2f6f5f");
+      await page.getByText("Blue", { exact: true }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.accent === "blue");
+      assert.equal(await primary(), "#2f5fd0");
+      me.theme_preference = "dark";
+      await start("?view=account");
+      await page.getByRole("heading", { name: "Session", exact: true }).waitFor();
+      assert.equal(await primary(), "#ffce3a");
+      assert.equal(await page.getByRole("group", { name: "Accent color" }).count(), 0, "dark mode offers no accent choice");
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],

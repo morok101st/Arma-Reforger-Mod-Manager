@@ -12,6 +12,7 @@ import type {
   ModsetExport,
   SchedulerStatus,
   ThemePreference,
+  AccentColor,
   UserAccount,
   UserRole,
   GroupOverview,
@@ -147,6 +148,10 @@ export function createApiClient(onUnauthorized?: () => void) {
         json: { theme_preference: themePreference },
       });
       return readJsonOrThrow<AuthUser>(response, "Could not update theme preference.");
+    },
+    async updateAccentColor(accentColor: AccentColor) {
+      const response = await request("/auth/accent", { method: "PATCH", json: { accent_color: accentColor } });
+      return readJsonOrThrow<AuthUser>(response, "Could not update the accent color.");
     },
     async listMods(modsetId?: number | null) {
       const response = await request(withModset("/mods", modsetId));

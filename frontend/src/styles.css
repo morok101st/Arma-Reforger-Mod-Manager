@@ -48,6 +48,27 @@
   text-rendering: optimizeLegibility;
 }
 
+/* Light mode accents. Green is the :root default; dark mode ignores it. */
+:root[data-theme="light"][data-accent="blue"] {
+  --md-sys-color-primary: #2f5fd0;
+  --md-sys-color-primary-hover: #2853b8;
+  --md-sys-color-primary-pressed: #2247a0;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #dce6fb;
+  --md-sys-color-on-primary-container: #0c2154;
+  --md-sys-color-secondary: #4f5a6e;
+  --md-sys-color-background: #f7f8fa;
+  --md-sys-color-surface: #f7f8fa;
+  --md-sys-color-surface-container: #eef0f4;
+  --md-sys-color-surface-container-high: #e7eaf0;
+  --md-sys-color-surface-container-low: #fafbfd;
+  --md-sys-color-surface-hover: #e7eaf0;
+  --md-sys-color-on-surface: #1a1c20;
+  --md-sys-color-on-surface-variant: #434852;
+  --md-sys-color-outline: #6f7480;
+  --md-sys-color-outline-variant: #c5cad4;
+}
+
 :root[data-theme="dark"] {
   --md-sys-color-primary: #ffce3a;
   --md-sys-color-primary-hover: #ffd552;
@@ -109,7 +130,7 @@
 
 body {
   background:
-    radial-gradient(circle at 8% -12%, rgba(47, 111, 95, 0.12), transparent 24rem),
+    radial-gradient(circle at 8% -12%, color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent), transparent 24rem),
     var(--md-sys-color-background);
   margin: 0;
   min-width: 320px;
@@ -946,8 +967,8 @@ button:disabled {
 .dashboard-hero {
   align-items: end;
   background:
-    radial-gradient(circle at top right, rgba(47, 111, 95, 0.15), transparent 20rem),
-    linear-gradient(135deg, var(--md-sys-color-surface) 0%, #edf4ef 100%);
+    radial-gradient(circle at top right, color-mix(in srgb, var(--md-sys-color-primary) 15%, transparent), transparent 20rem),
+    linear-gradient(135deg, var(--md-sys-color-surface) 0%, var(--md-sys-color-surface-container) 100%);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--shape-corner-lg);
   display: flex;
@@ -3217,4 +3238,21 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 
 @media (min-width: 901px) and (max-width: 1120px) and (hover: hover) and (pointer: fine) {
   .export-order-row { grid-template-columns: 7ch minmax(0, 1fr) minmax(0, 1fr) auto; }
+}
+
+.accent-picker { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.accent-picker legend { padding: 0; margin-bottom: var(--space-2); font-weight: 600; }
+.accent-picker label { display: flex; align-items: center; gap: var(--space-2); min-height: 42px; padding: 0 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--shape-corner-sm); cursor: pointer; }
+.accent-picker label:has(input:checked) { border-color: var(--md-sys-color-primary); background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.accent-picker label:has(input:focus-visible) { outline: 2px solid var(--md-sys-color-primary); outline-offset: 3px; }
+.accent-picker input { position: absolute; opacity: 0; pointer-events: none; }
+.accent-swatch { width: 16px; height: 16px; border-radius: 50%; }
+@media (max-width: 600px) { .accent-picker { flex-direction: column; } }
+
+/* Light surfaces differ only slightly, so table headings need their own weight. */
+:root[data-theme="light"] :is(.modsets-table th, .export-order-header) {
+  background: var(--md-sys-color-surface-container-high);
+  border-bottom: 1px solid var(--md-sys-color-outline);
+  color: var(--md-sys-color-on-surface);
+  font-weight: 700;
 }

@@ -5,6 +5,7 @@ export type TrackingReason = "manual" | "dependency";
 export type UserRole = "admin" | "user";
 export type AuditFilter = "all" | "auth" | "user" | "modset" | "mod" | "integration" | "failures";
 export type ThemePreference = "light" | "dark";
+export type AccentColor = "green" | "blue";
 export type AuthProvider = "local" | "oidc" | "local+oidc";
 
 export type AuthConfig = {
@@ -17,6 +18,7 @@ export type AuthUser = {
   username: string;
   role: UserRole;
   theme_preference: ThemePreference;
+  accent_color?: AccentColor;
   active_modset_id: number | null;
   active_modset_name: string | null;
   session_expires_at: string | null;

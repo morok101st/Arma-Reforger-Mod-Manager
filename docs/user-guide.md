@@ -97,6 +97,8 @@ Use **Groups** to manage members and see which modsets grant the group **Read** 
 
 The account menu contains theme switching, **Account settings** and **Sign out**. Changing your own password asks for the new one twice and returns to the sign-in page; a failed OIDC sign-in returns there with a message. Regular users see **Settings** rather than administrator tools. OIDC sign-out clears the ARMM cookie only; it does not end the provider session.
 
+Under **Account settings → Appearance** you choose the accent color for light mode: **Green** (default) or **Blue**. The choice is stored with your account. The setting is only shown in light mode; dark mode has one fixed color.
+
 ## Links, keyboard access and recovery
 
 Examples for a deployment at `https://armm.example.com`:
