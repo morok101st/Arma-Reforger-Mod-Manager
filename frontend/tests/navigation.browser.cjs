@@ -45,6 +45,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       auth_provider: "local",
       has_local_password: true,
     });
+    const versions = [];
     const mod = (id, set) => ({
       id,
       name: `${set === 1 ? "Operations" : "Reserve"} ${id}`,
@@ -54,7 +55,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
         ? "UP_TO_DATE" : "UPDATE_AVAILABLE",
       dependencies: [],
       dependents: [],
-      versions: [],
+      versions,
       blocking_dependents: [],
       core_dependents: [],
       load_order: 500,
@@ -182,6 +183,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       failures,
       requests,
       errors,
+      versions,
       addAttentionFixtures(count = 6) {
         for (let index = 1; index <= count; index++) {
           const id = `EXTRA${index}`;
@@ -569,6 +571,65 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await dialog.getByRole("button", { name: "Update 1 mod", exact: true }).click();
       await button.waitFor({state: "hidden"});
     });
+    for (const width of [1440, 390]) {
+      await test(`version feedback stays in place and changelog toggles at ${width}px`, async f => {
+        f.versions.push({ version: "2.0", changelog: "Updated terrain" }, { version: "1.0", changelog: "Initial release" });
+        const p = f.page;
+        await p.setViewportSize({ width, height: 900 });
+        await f.start("?modset=1&mod=ABC");
+        const height = () => p.locator(".mod-version-section").evaluate(el => el.offsetHeight);
+        const initial = await height();
+        await p.getByRole("button", { name: "Check updates", exact: true }).click();
+        await p.locator(".mod-feedback[aria-hidden=false] .refresh-spin").waitFor();
+        assert.equal(await height(), initial);
+        f.finishRefresh(1, "ABC", "succeeded");
+        await p.getByText("Update check completed.", { exact: true }).waitFor();
+        assert.equal(await height(), initial);
+        await p.getByRole("button", { name: "Set to latest" }).click();
+        await p.getByText("Installed version saved.", { exact: true }).waitFor();
+        assert.equal(await height(), initial);
+        const item = p.locator(".changelog-entry").last();
+        const toggle = item.getByRole("button");
+        const panel = item.locator(".changelog-disclosure");
+        assert.equal((await panel.boundingBox()).height, 0);
+        await toggle.click();
+        await panel.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+        assert((await panel.boundingBox()).height > 0);
+        await p.emulateMedia({ reducedMotion: "reduce" });
+        await toggle.click();
+        assert(await panel.evaluate(el => el.inert && !el.offsetHeight && !el.getAnimations().length));
+      });
+    }
+    await test("mod controls handle interrupted transitions and restore keyboard focus", async ({page, start}) => {
+      await start("?modset=1&mod=ABC");
+      const filters = page.getByRole("button", { name: "Show filters" });
+      const panel = page.locator(".browser-filters");
+      await filters.click();
+      await filters.press("Enter");
+      assert(await panel.evaluate(el => el.inert));
+      await filters.press("Enter");
+      await panel.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+      assert(await panel.evaluate(el => !el.inert && el.offsetHeight > 0));
+      const version = page.getByRole("combobox", { name: "Installed version" });
+      await version.click();
+      await page.keyboard.press("Escape");
+      await version.press("Enter");
+      await page.getByRole("option", { name: "No installed version", exact: true }).click();
+      const save = page.getByRole("button", { name: "Save version" });
+      await save.click();
+      await page.getByRole("dialog", { name: "Dependency follow-up" }).waitFor();
+      await page.keyboard.press("Escape");
+      assert(await save.evaluate(el => document.activeElement === el));
+      await page.locator(".mod-detail dialog").waitFor({ state: "detached" });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await filters.click();
+      assert(await panel.evaluate(el => !el.offsetHeight && !el.getAnimations().length));
+      const remove = page.getByRole("button", { name: "Remove mod", exact: true });
+      await remove.click();
+      assert(await page.getByRole("dialog").evaluate(el => !el.getAnimations().length));
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      assert(await remove.evaluate(el => document.activeElement === el));
+    });
     await test("the version editor offers one action for the latest version or a pending selection", async (f) => {
       const p = f.page;
       await f.start("?modset=1&mod=ABC");
@@ -602,11 +663,11 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.getByRole("option", { name: /3\.0/ }).click();
       const save = p.getByRole("button", { name: "Save version", exact: true });
       await save.click();
-      await p.getByRole("status").filter({ hasText: "Installed version saved." }).waitFor();
+      await p.getByRole("status").getByText("Installed version saved.", { exact: true }).waitFor();
       await save.locator(".lucide-circle-check").waitFor();
       await p.getByRole("button", { name: /Operations DEF/ }).click();
       await p.getByRole("heading", { name: "Operations DEF", exact: true }).waitFor();
-      assert.equal(await p.getByText("Installed version saved.", { exact: true }).count(), 0);
+      assert.equal(await p.getByText("Installed version saved.", { exact: true }).isVisible(), false);
     });
     await test("refresh status failure recovers and fits mobile in both themes", async (f) => {
       const p = f.page;

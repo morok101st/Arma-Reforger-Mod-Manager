@@ -3,6 +3,7 @@ import { CheckCircle2, MoreHorizontal, X, Info as InfoIcon, RefreshCw, TriangleA
 
 import { UNKNOWN_VALUE, statusLabel } from "../lib/utils";
 import type { ModStatus } from "../types";
+import { useExitTransition } from "../hooks/useExitTransition";
 
 export function focusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex]:not([tabindex="-1"])'))
@@ -47,17 +48,19 @@ export function RowActions({ label, children }: { label: string; children: React
   </div>;
 }
 
-export function Dialog({ title, children, onClose, initialFocusRef }: {
+export function Dialog({ title, children, onClose, initialFocusRef, open = true }: {
+  open?: boolean;
   title: string;
   children: React.ReactNode;
   onClose: () => void;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const mounted = useExitTransition(open, dialogRef);
   const titleId = React.useId();
   React.useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog || !open) return;
     const opener = document.activeElement;
     dialog.showModal();
     const initialFocus = initialFocusRef?.current
@@ -71,10 +74,11 @@ export function Dialog({ title, children, onClose, initialFocusRef }: {
       }
       if (!document.querySelector("dialog[open]")) document.documentElement.classList.remove("dialog-open");
     };
-  }, [initialFocusRef]);
+  }, [initialFocusRef, open]);
 
+  if (!mounted) return null;
   return (
-    <dialog ref={dialogRef} className="dialog-backdrop" aria-labelledby={titleId}
+    <dialog ref={dialogRef} className="dialog-backdrop" aria-labelledby={titleId} inert={!open} aria-hidden={!open}
       onKeyDown={event => {
         if (event.key !== "Tab") return;
         const items = focusableElements(event.currentTarget);

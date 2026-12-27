@@ -40,7 +40,30 @@ const base=process.env.ARMM_TEST_URL||'http://127.0.0.1:4178';
  const shot=async name=>{if(process.env.ARMM_TEST_SCREENSHOTS){fs.mkdirSync(process.env.ARMM_TEST_SCREENSHOTS,{recursive:true});await page.evaluate(()=>document.activeElement?.blur());await page.screenshot({path:`${process.env.ARMM_TEST_SCREENSHOTS}/${name}.png`,fullPage:true});}};
  const go=async q=>{await page.goto(base+q);await page.getByRole('button',{name:'Workspace',exact:true}).waitFor();};
  const choose=async(label,option)=>{const tab=page.getByRole('tab',{name:'Parent & order',exact:true});if(await tab.count())await tab.click();await page.getByRole('combobox',{name:label,exact:true}).click();await page.getByRole('option',{name:option,exact:true}).click();};
- await go('?modset=2&mod=FRAMEWORK');await page.getByText('Installed version inherited from',{exact:false}).waitFor();
+ const versionLayout = async id => {
+  await go('?modset=2&mod='+id);
+  return page.locator('.mod-version-section').evaluate(card => {
+   const copy = card.querySelector('.mod-copy-action').getBoundingClientRect();
+   return [card.offsetHeight, card.querySelector('.mod-version-comparison').offsetTop, copy.left, copy.top - card.getBoundingClientRect().top];
+  });
+ };
+ for (const width of [390, 970, 1440]) {
+  await page.setViewportSize({width,height:1000});
+  const layout = await versionLayout('MAP001');
+  const original = own[1][0];
+  for (const [status, current_version] of [['NOT_INSTALLED',null],['UP_TO_DATE','3.0'],['UPDATE_AVAILABLE','1.4.2']]) {
+   own[1][0] = {...original, status, current_version};
+   assert.deepEqual(await versionLayout('FRAMEWORK'), layout);
+   if (!current_version) {
+    await page.locator('.mod-version-status .no-installed').waitFor();
+    assert.equal(await page.locator('.mod-version-status').innerText(), 'No installed version');
+    assert(await page.locator('.mod-copy-action').isDisabled());
+   }
+  }
+  own[1][0] = original;
+ }
+ await page.getByText('Installed version inherited from',{exact:false}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Open parent'}).getAttribute('href'), '?modset=1&mod=FRAMEWORK');
  assert.equal(await page.getByRole('button',{name:'Save version',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Remove mod',exact:true}).count(),0);
  const browserRows=()=>page.locator('.sidebar .mod-row strong').allTextContents();
  assert(await page.getByRole('checkbox',{name:'Child mods first',exact:true}).isChecked());

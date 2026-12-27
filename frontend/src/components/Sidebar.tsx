@@ -49,6 +49,7 @@ export function Sidebar({
   onSortChange: (value: SortMode) => void; onOpenMod: (id: string) => void; onClose: () => void;
 }) {
   const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const filtersId = React.useId();
   const filterToggle = React.useRef<HTMLButtonElement>(null);
   const activeFilter = React.useRef<HTMLButtonElement>(null);
   const lastFilterCue = React.useRef(filterCue);
@@ -97,7 +98,7 @@ export function Sidebar({
     <div className="mod-browser-heading"><h2>Mods {loadState.loaded && !loadState.error && <span>{totalModsCount}</span>}</h2>
       <div className="mod-browser-actions">
         <button className="icon-button" type="button" onClick={onShowDashboard} disabled={showDashboard} aria-label="Back to overview" title="Back to overview"><Home size={18} /></button>
-        <button ref={filterToggle} className="icon-button" type="button" aria-label="Show filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={18} /></button>
+        <button ref={filterToggle} className="icon-button" type="button" aria-label="Show filters" aria-controls={filtersId} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={18} /></button>
       </div>
     </div>
     <label className="mod-search">Search mods<input type="search" value={searchQuery} onChange={event => onSearchChange(event.target.value)} placeholder="Name or Workshop ID"
@@ -109,7 +110,8 @@ export function Sidebar({
         onSearchChange("");
       }} /></label>
     {isChildModset && <label className="checkbox-row child-mods-first" title="Show this child modset’s own mods before inherited parent mods. Sort by applies within each group."><input type="checkbox" checked={childModsFirst} onChange={event => onChildModsFirstChange(event.target.checked)} />Child mods first</label>}
-    <div className={`browser-filters ${filtersOpen ? "expanded" : ""}`}>
+    <div id={filtersId} className="browser-filters" inert={!filtersOpen} aria-hidden={!filtersOpen}>
+      <div>
       <div className="filter-row">
         <label>
           Filter
@@ -134,7 +136,7 @@ export function Sidebar({
           </div>
         </fieldset>
       </div>
-
+      </div>
     </div>
     <ResourceStatus state={loadState} label="mods" announce={false} />
     {loadState.loaded && !loadState.error && <>

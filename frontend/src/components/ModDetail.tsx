@@ -5,6 +5,16 @@ import { compareByName, dependencyKey, dependencyTargetsMod, formatDate, UNKNOWN
 import type { ChangelogEntry, Dependency, Mod } from "../types";
 import { CustomSelect, Dialog, StatusIcon, statusLabel } from "./common";
 
+const versionMessages = {
+  noCopy: "JSON copy requires an installed version.",
+  checking: "Checking Workshop and verifying the latest version…",
+  loading: "Loading update check status…",
+  failed: "Update check failed or was interrupted. Select Check updates to try again.",
+  unavailable: "Update check status is unavailable. Reconnecting automatically…",
+  completed: "Update check completed.",
+  saved: "Installed version saved.",
+};
+
 export function ModDetail({
   compactLayout,
   canEdit,
@@ -116,6 +126,9 @@ export function ModDetail({
   const isSettingNoInstalledVersion = hasInstalledVersionChange && normalizedInstalledVersionEdit === "";
   const canCopyModJson = Boolean(currentInstalledVersion);
   const latestVersion = selected.latest_version;
+  const showSaved = saveState === "saved" && !hasInstalledVersionChange;
+  const feedback = showSaved && (refreshState === "idle" || refreshState === "completed")
+    ? "saved" : refreshState === "idle" && !canCopyModJson ? "noCopy" : refreshState;
   const applyLatest = !hasInstalledVersionChange && saveState !== "saved"
     && Boolean(latestVersion && latestVersion !== selected.current_version);
 
@@ -221,8 +234,7 @@ export function ModDetail({
         {!compactLayout && <div className="actions">{versionActions}{removeAction}</div>}
       </header>
 
-      {showDeleteDialog && (
-        <Dialog title="Remove mod" onClose={() => setShowDeleteDialog(false)}>
+        <Dialog open={showDeleteDialog} title="Remove mod" onClose={() => setShowDeleteDialog(false)}>
           <div className="dialog-form">
             {Boolean(selected.child_modsets_count) && <p className="error-box">Removing this parent mod also removes it from {selected.child_modsets_count} {selected.child_modsets_count === 1 ? "child modset" : "child modsets"}. Their export order for other mods stays unchanged.</p>}
             {selected.delete_blocked ? (
@@ -311,10 +323,8 @@ export function ModDetail({
             )}
           </div>
         </Dialog>
-      )}
 
-      {showDeactivateDialog && (
-        <Dialog title="Dependency follow-up" onClose={() => setShowDeactivateDialog(false)}>
+        <Dialog open={showDeactivateDialog} title="Dependency follow-up" onClose={() => setShowDeactivateDialog(false)}>
           <div className="dialog-form">
             {orphanedDependencyCandidates.length > 0 ? (
               <>
@@ -382,32 +392,32 @@ export function ModDetail({
             )}
           </div>
         </Dialog>
-      )}
-
       <section className="mod-version-section" aria-label="Versions">
         {Boolean(selected.child_modsets_count) && <p className="muted">This is a parent modset. Installed version changes also apply to {selected.child_modsets_count} {selected.child_modsets_count === 1 ? "child modset" : "child modsets"}.</p>}
-        {selected.status !== "NOT_INSTALLED" && <div className={`mod-version-status ${selected.status.toLowerCase()}`}><StatusIcon status={selected.status} /><strong>{statusLabel(selected.status)}</strong></div>}
+        <div className={`mod-version-status ${selected.status.toLowerCase()}`}>
+          <StatusIcon status={selected.status} />
+          <strong>{statusLabel(selected.status)}</strong>
+        </div>
         <div className="mod-version-comparison">
           <div><span>Installed version</span><strong className={selected.current_version ? undefined : "version-unavailable"}>{selected.current_version ?? "Not installed"}</strong></div>
           <div><span>{selected.metadata_refresh_pending ? "Latest version · Checking…" : "Latest version"}</span><strong className={latestVersionChanged ? "latest-version-highlight" : selected.latest_version ? undefined : "version-unavailable"}>{selected.latest_version ?? "Unavailable"}</strong></div>
         </div>
         {compactLayout && <div className="mod-version-actions">{versionActions}</div>}
-        {selected.parent_modset_id && <p className="muted mod-inheritance-note">
-          Installed version inherited from <a href={`?modset=${selected.parent_modset_id}&mod=${encodeURIComponent(selected.id)}`}>{selected.parent_modset_name ?? "parent modset"}</a>.
-        </p>}
-        {refreshState !== "idle" && <p className="mod-feedback" role="status" aria-live="polite" aria-busy={refreshing}>
-          {refreshing ? <RefreshCw className="refresh-spin" size={16} /> : refreshState === "completed" ? <CheckCircle2 size={16} /> : null}
-          {refreshing ? "Checking Workshop and verifying the latest version…"
-            : refreshState === "failed" ? "Update check failed or was interrupted. Select Check updates to try again."
-            : refreshState === "loading" ? "Loading update check status…"
-            : refreshState === "unavailable" ? "Update check status is unavailable. Reconnecting automatically…"
-            : "Update check completed."}
-        </p>}
       <div className="version-editor">
+        {selected.parent_modset_id && <>
+          <div className="mod-inheritance-note">
+            <span>Installed version inherited from</span>
+            <span>{selected.parent_modset_name ?? "Parent modset"}</span>
+          </div>
+          <a className="action-link version-action" href={`?modset=${selected.parent_modset_id}&mod=${encodeURIComponent(selected.id)}`}>
+            Open parent
+          </a>
+        </>}
         {canEdit && !selected.parent_modset_id && <>
         <label>
           Set installed version
           <CustomSelect<string>
+            animatePopup
             value={installedVersionEdit}
             options={installedVersionOptions}
             onChange={setInstalledVersionEdit}
@@ -416,7 +426,7 @@ export function ModDetail({
           />
         </label>
         <button
-          className="primary-button compact"
+          className="primary-button compact version-action"
           disabled={loading || (!hasInstalledVersionChange && !applyLatest)}
           onClick={() => {
             if (isSettingNoInstalledVersion) {
@@ -427,25 +437,32 @@ export function ModDetail({
           }}
           type="button"
         >
-          {saveState === "saved" && !hasInstalledVersionChange ? <CheckCircle2 size={18} /> : <Save size={18} />}
+          {showSaved ? <CheckCircle2 className="copy-confirmation-icon" size={18} /> : <Save size={18} />}
           {applyLatest ? "Set to latest" : "Save version"}
         </button>
         </>}
-        {canCopyModJson && <button
+        <button
           className="secondary-button compact mod-copy-action"
-          disabled={loading}
+          disabled={loading || !canCopyModJson}
           onClick={() => copyModJson().catch(() => setCopyError("Could not copy JSON. Check clipboard access and try again."))}
-          title="Copy mod JSON to clipboard"
+          title={canCopyModJson ? "Copy mod JSON to clipboard" : versionMessages.noCopy}
           type="button"
         >
           {modJsonCopied ? <CheckCircle2 className="copy-confirmation-icon" size={18} aria-hidden="true" /> : <Copy size={18} />}
           Copy JSON
-        </button>}
+        </button>
         <span className="mod-json-feedback" role="status">{modJsonCopied ? "JSON copied" : ""}</span>
       </div>
-        {!canCopyModJson && <p className="muted mod-copy-hint">JSON copy requires an installed version.</p>}
         {copyError && <p className="error-box" role="alert">{copyError}</p>}
-        {saveState === "saved" && <p className="mod-feedback" role="status"><CheckCircle2 size={16} /> Installed version saved.</p>}
+        <div className="version-feedback" role="status" aria-atomic="true">
+          {Object.entries(versionMessages).map(([state, message]) => (
+            <p key={state} className="mod-feedback" aria-hidden={feedback !== state}>
+              {state === "checking" && <RefreshCw className={refreshing ? "refresh-spin" : undefined} size={16} />}
+              {(state === "saved" || state === "completed") && <CheckCircle2 size={16} />}
+              {message}
+            </p>
+          ))}
+        </div>
       </section>
 
       {selected.summary && <section className="mod-description"><h2 className="section-title">About this mod</h2><p>{selected.summary}</p></section>}
@@ -528,20 +545,17 @@ function ChangelogItem({
           <small>Last modified {formatDate(entry.lastModifiedAt) ?? UNKNOWN_VALUE}</small>
         </span>
       </button>
-      {expanded &&
-        (entry.lines.length > 0 ? (
-          <div className="changelog-lines" id={contentId}>
-            {entry.lines.map((line, index) => (
+      <div className="changelog-disclosure" id={contentId} inert={!expanded} aria-hidden={!expanded}>
+        <div>
+          <div className="changelog-lines">
+            {entry.lines.length > 0 ? entry.lines.map((line, index) => (
               <p className={line.endsWith(":") ? "changelog-label" : ""} key={`${entry.version}-${index}`}>
                 {line}
               </p>
-            ))}
+            )) : <p className="muted">No notes for this version.</p>}
           </div>
-        ) : (
-          <div className="changelog-lines" id={contentId}>
-            <p className="muted">No notes for this version.</p>
-          </div>
-        ))}
+        </div>
+      </div>
     </article>
   );
 }
