@@ -1,12 +1,12 @@
 # Interface gallery
 
-All captures use **fictional demonstration data**. The Workspace overview and Review updates dialog show the development build. The remaining captures show the **1.1.0** interface. Build versions, account names and server details are illustrative. The capture script uses a read-only mocked API fixture.
+All captures use **fictional demonstration data** and show the current development build. Build versions, account names and server details are illustrative. The capture script uses a read-only mocked API fixture.
 
 ## Workspace
 
 ![Dark workspace overview with Version health and mod browser](images/workspace-dark.png)
 
-Global navigation, the active-modset toolbar and four Version health categories. **Review updates** appears beside **Export modset** when there are eligible updates. Export order and modset activity remain collapsible below the overview.
+Global navigation, the active-modset toolbar and four Version health categories. **Review updates** beside **Export modset** is available when there are eligible updates. The theme switch sits next to the account menu. Export order and modset activity remain collapsible below the overview.
 
 ### Reviewing mod updates
 
@@ -35,6 +35,12 @@ The Workshop ID has its own copy action. The selected row connects to the detail
 ![Modset management with name or owner search and row actions](images/modsets-dark.png)
 
 Names open the workspace; Edit combines name and group permissions. Edit, Export, Duplicate and Delete live in additional actions.
+
+## Importing a modset
+
+![Import modset dialog after validation, with a warning listed first](images/modset-import-dark.png)
+
+The second step lists every checked mod with its version marked **Database** (already used in a modset) or **Workshop** (new). Warnings come first and do not block the import. [Importing in the user guide](user-guide.md#import-a-modset).
 
 ## Administration
 
@@ -75,6 +81,6 @@ cd frontend
 ARMM_DOCS_URL=http://localhost:5173 node scripts/capture-docs.cjs
 ```
 
-The default output is `../docs/images` relative to the working directory; override with `ARMM_DOCS_OUTPUT`. The script intercepts all API reads, rejects mutations/unmocked external requests, fixes locale/timezone/viewport and uses deterministic example data. Desktop captures use a 1440×1000 viewport. The mobile detail uses 390×844 and the cropped mobile drawer uses a 320×720 viewport.
+The default output is `../docs/images` relative to the working directory; override with `ARMM_DOCS_OUTPUT`. Set `ARMM_DOCS_CHROMIUM` to use an installed Chrome instead of the Playwright browser. The script intercepts all API reads, answers the read-only import validation, rejects mutations and unmocked external requests, fixes locale/timezone/viewport and uses deterministic example data. Desktop captures use a 1440×1000 viewport. The mobile detail uses 390×844 and the cropped mobile drawer uses a 320×720 viewport.
 
 `architecture.svg` and `manual-refresh.svg` are editable vector diagrams of code behavior. They complement the screenshots; they are not generated product illustrations. Keep wiki image copies synchronized when publishing documentation.

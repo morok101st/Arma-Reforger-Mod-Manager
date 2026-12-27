@@ -1,10 +1,11 @@
+import { ParentOrderFields } from "./ParentOrderFields";
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
 
 import type { createApiClient } from "../lib/api";
 import type { GroupPermission, GroupSummary, Modset } from "../types";
-import { CustomSelect, Dialog, DialogTabs, ParentAccessNotice } from "./common";
+import { WizardContent, CustomSelect, Dialog, DialogTabs, ParentAccessNotice } from "./common";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 
 const parentSteps = ["Edit", "Review changes"];
@@ -110,7 +111,7 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
       {step === 1 && <ol className="sync-wizard-steps" aria-label="Parent change progress">
         {parentSteps.map((label, index) => <li key={label} aria-current={step === index ? "step" : undefined}>{label}</li>)}
       </ol>}
-      <div className="sync-wizard-content">
+      <WizardContent step={step}>
         <ResourceStatus state={modsetsLoad} label="modsets" />
         {step === 1 && <h3 ref={stepHeading} tabIndex={-1}>{parentSteps[step]}</h3>}
         <div hidden={step !== 0}>
@@ -144,11 +145,8 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
               </div> : <fieldset className="modset-tab-fields" aria-label="Parent modset" disabled={action.loading}>
               {modset.parent_modset_id ? <p>Linked to <strong>{modset.parent_modset_name ?? "parent modset"}</strong>. Installed versions come from this parent.</p> : <p className="muted">Inherit mods and binding versions from one parent modset.</p>}
               <label>Parent modset<CustomSelect value={parentId} onChange={setParentId} ariaLabel="Parent modset" options={[{value:"", label:modset.parent_modset_id ? "Detach — keep current mods and versions" : "None — independent modset"}, ...modsets.filter(set => set.id !== modset.id && !set.parent_modset_id && (!modset.parent_modset_id || set.id === modset.parent_modset_id)).map(set => ({value:String(set.id),label:set.name}))]} /></label>
-              {parentId && <ParentAccessNotice parentName={parentName} />}
-              {parentId && <>
-                <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={action.loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order"},{value:"independent",label:"Independent order"}]} /></label>
-                <p className="muted">{orderMode === "parent" ? "Parent mods keep their relative order. Move local mods between them; later parent changes are merged automatically." : "All export positions stay local. Later parent order changes do not move your mods."}</p>
-              </>}
+              <ParentOrderFields linked={Boolean(parentId)} parentName={parentName} mode={orderMode}
+                onChange={setOrderMode} disabled={action.loading} explain />
               </fieldset> },
               ]} />
             </>}
@@ -191,7 +189,7 @@ export function ModsetEditDialog({ modset, modsets, groups, groupsLoad, modsetsL
           </>}
         </>}
         {action.error && <div className="error-box" role="alert">{action.error}{!loaded && <button className="secondary-button compact" type="button" onClick={() => setLoadAttempt(value => value + 1)} disabled={action.loading}>Retry loading permissions</button>}</div>}
-      </div>
+      </WizardContent>
       <div className="dialog-actions">
         {step === 1 && parentPreview.loaded && (!orderChanged || orderPreview.ready) && (!parentReady || !orderReady) && <p className="muted wizard-confirm-hint">Confirm the changes above to save.</p>}
         {step === 0

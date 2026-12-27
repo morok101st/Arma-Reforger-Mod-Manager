@@ -15,6 +15,7 @@ class AuthUserRead(BaseModel):
     username: str
     role: UserRole
     theme_preference: str = "dark"
+    accent_color: str = "green"
     active_modset_id: int | None = None
     active_modset_name: str | None = None
     session_expires_at: datetime | None = None
@@ -34,3 +35,7 @@ class PasswordChange(BaseModel):
 
 class ThemePreferenceUpdate(BaseModel):
     theme_preference: str = Field(pattern=r"^(light|dark)$")
+
+
+class AccentColorUpdate(BaseModel):
+    accent_color: str = Field(pattern=r"^(green|blue)$")

@@ -10,6 +10,7 @@ PostgreSQL stores users/session-version counters, groups/grants, modsets, tracke
 | --- | --- | --- | --- |
 | Individual manual check | Durable per-mod/per-modset job, two workers per backend process; synchronous API can wait on it | Configured provider; default combines Workshop scrape with CLI latest-version verification | No |
 | Add mod / change installed version | Existing process-local deduplicated background metadata queue | Initial add scrapes first; follow-up reliable metadata/dependencies run in background | No |
+| Validate a modset import | Within the request, at most 8 Workshop lookups at once; metadata checked in the last 24 hours is reused | Workshop scraping only; no CLI probe | No |
 | Manual bulk check | Existing selected-modset bulk refresh path | Configured manual provider | No |
 | Scheduled check at 10:00 / 19:00 | Backend scheduler, configured timezone, all tracked modsets | Workshop scraping only; no CLI probe | Yes, scoped and deduplicated |
 

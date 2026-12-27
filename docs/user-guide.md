@@ -1,6 +1,6 @@
 # User guide
 
-This guide describes the **1.1.4** interface. See the [release notes](releases/1.1.4.md). Screenshots use fictional [demonstration data](screenshots.md).
+This guide describes the current development build. Since the [1.1.4 release](releases/1.1.4.md) it adds modset import, the light/dark switch in the header and the accent color for light mode. Screenshots use fictional [demonstration data](screenshots.md).
 
 ## ARMM version and release updates
 
@@ -27,7 +27,7 @@ Versions are normalized (including a leading v), compared as parsed versions whe
 
 ### Reviewing mod updates
 
-In Overview, **Review updates** appears next to **Export modset** when you can edit the active modset and at least one installed mod has a newer known version that can be changed there.
+**Review updates** sits next to **Export modset** on the overview and on mod pages. It is available when you can edit the active modset and at least one installed mod has a newer known version that can be changed there; otherwise it is disabled.
 
 1. Open **Review updates** to compare each installed version with its target version.
 2. Leave the updates you want selected. Clear individual checkboxes or use **Deselect all** and pick the mods you want.
@@ -76,6 +76,15 @@ Modsets start private. Administrators manage group membership; owners and admini
 
 Administrators have emergency access without becoming owners. Copies receive ` (copy)`, retain tracked entries, and start without group grants or inherited webhook scopes. Non-empty modsets can be deleted after confirmation; the last remaining modset is protected. The historical global Shared flag no longer grants access. See [group migration](group-sharing-upgrade.md) for installations older than 0.2.5.
 
+### Import a modset
+
+On **Modsets**, select **Import modset**. The dialog has two steps:
+
+1. **Name and list:** enter a new name and paste the content of an exported modset. A name that is already taken is reported while you type.
+2. **Check and import:** **Validate** checks every mod and its dependencies. The list marks each mod as **Database** (already used in a modset) or **Workshop** (new). Warnings, such as a version the Workshop does not list, come first and do not block the import. Missing mods do; go **Back** to correct the list.
+
+The import keeps the order and the versions from the JSON. Mods without a version stay at **No installed version**. Unlisted dependencies of mods with a version are tracked, also without a version. Latest versions come from the Workshop website, as in scheduled checks; use **Check updates** to confirm them.
+
 ## Sync access
 
 Administrators open **Administration → Sync access → Create sync access** and follow a wizard to select the modset, name and connection details. Only configured accesses appear in the table. Use the three-dot menu for **Edit**, **Download**, **Enable** or **Disable**, **Renew key** and **Delete**. **Enable** reuses the current key. After **Renew key**, import a fresh configuration. Settings persist for later edits; repeated downloads reuse the current key. One access is allowed per modset. The file includes the current `exportPath`; the desktop app uses it directly. Optional game server hints include `passwordRequired`, never a password. Parent/child rights are checked on every export. Existing entries may require **Finish setup** to save their settings and restore a recoverable key. See [setup, permissions and key replacement](sync-access.md).
@@ -86,7 +95,9 @@ Administrators open **Administration** and choose **Users**, **Groups**, **Disco
 
 Use **Groups** to manage members and see which modsets grant the group **Read** or **Write**. Use **Discord** to select webhook modset scopes. Filter the **Audit log** by category across all pages. Entries show mod and modset names when available. Expand a row to see stored event details, including before/after role or status values where available. Empty scope on creation defaults to all current modsets; a future private copy is not added automatically. Update alerts remain limited to scheduled runs at 10:00 and 19:00 in the configured timezone; the explicit webhook test action sends a test message.
 
-The account menu contains theme switching, **Account settings** and **Sign out**. Changing your own password asks for the new one twice and returns to the sign-in page; a failed OIDC sign-in returns there with a message. Regular users see **Settings** rather than administrator tools. OIDC sign-out clears the ARMM cookie only; it does not end the provider session.
+The switch next to your account name changes between light and dark mode. The account menu contains **Account settings** and **Sign out**. Changing your own password asks for the new one twice and returns to the sign-in page; a failed OIDC sign-in returns there with a message. Regular users see **Settings** rather than administrator tools. OIDC sign-out clears the ARMM cookie only; it does not end the provider session.
+
+Under **Account settings → Appearance** you choose the accent color for light mode: **Green** (default) or **Blue**. The choice is stored with your account. The setting is only shown in light mode; dark mode has one fixed color.
 
 ## Links, keyboard access and recovery
 

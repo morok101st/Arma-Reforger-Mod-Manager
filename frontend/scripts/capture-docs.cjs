@@ -9,7 +9,7 @@ const stamp = '2026-11-14T10:15:00Z';
 const exampleVersion = '1.0.0';
 const exampleUpdate = '1.1.0';
 const repositoryUrl = 'https://github.com/morok101st/Arma-Reforger-Mod-Manager';
-const user = { id: 1, username: 'demo-admin', role: 'admin', theme_preference: 'dark', active_modset_id: 1,
+const user = { id: 1, username: 'demo-admin', role: 'admin', theme_preference: 'dark', accent_color: 'green', active_modset_id: 1,
   active_modset_name: 'Everon Operations', session_expires_at: '2026-11-21T10:15:00Z', auth_provider: 'local', has_local_password: true };
 const group = { id: 1, name: 'Server operators', description: 'Example operations team', user_ids: [1, 2], modset_grants: [{ modset_id: 2, modset_name: 'Training Server', permission: 'write' }] };
 const sets = ['Everon Operations', 'Training Server', 'Weekend Testing'].map((name, i) => ({
@@ -25,6 +25,8 @@ const pausedSyncAccess = { ...syncAccess, modset_id: 2, modset_name: sets[1].nam
   configuration: { name: 'Training Server', baseUrl: 'https://armm.example.com' } };
 const names = ['Field Operations Core', 'Terrain Objects', 'Radio Equipment', 'Vehicle Collection', 'Training Utilities', 'Mission Templates'];
 const ids = names.map((_, i) => `DE0000000000000${i + 1}`);
+// Mods no modset uses yet, for the import capture.
+const newMods = { DE00000000000007: 'Convoy Vehicles', DE00000000000008: 'Night Operations' };
 const mods = names.map((name, i) => ({
   id: ids[i], name, summary: 'Shared equipment and configuration for fictional community missions.',
   description: 'A fictional Workshop entry used to demonstrate mod tracking, version comparison and dependency navigation. Screenshot data is illustrative.',
@@ -40,7 +42,7 @@ const mods = names.map((name, i) => ({
 }));
 (async () => {
   fs.mkdirSync(output, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.ARMM_DOCS_CHROMIUM || undefined });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'en-GB', timezoneId: 'Europe/Berlin', reducedMotion: 'reduce', deviceScaleFactor: 1 });
     const errors = [];
@@ -55,6 +57,13 @@ const mods = names.map((name, i) => ({
     });
     await context.route('**/api/**', async route => {
       const req = route.request(), url = new URL(req.url()), p = url.pathname.replace(/^\/api/, '');
+      // Validation only reads; it is the one POST the captures need.
+      if (req.method() === 'POST' && p === '/modsets/import/validate') {
+        return route.fulfill({ status: 200, json: req.postDataJSON().mod_ids.map(id => {
+          const i = ids.indexOf(id);
+          return { modId: id, status: 'ok', source: newMods[id] ? 'workshop' : 'database', name: newMods[id] || names[i], latest_version: '1.5.0', versions: ['1.5.0', '1.4.0'], dependencies: [] };
+        }) });
+      }
       if (req.method() !== 'GET') {
         errors.push('Unexpected mutation: ' + req.method() + ' ' + p);
         return route.abort();
@@ -68,6 +77,7 @@ const mods = names.map((name, i) => ({
       };
       else if (p === '/modsets' || p === '/admin/modsets') data = sets;
       else if (p === '/mods') data = mods;
+      else if (p === '/modsets/import/name-available') data = { available: true };
       else if (p === '/refresh-jobs') data = [];
       else if (p === '/groups') data = [{ id: group.id, name: group.name }];
       else if (p === '/admin/groups') data = [group];
@@ -89,6 +99,7 @@ const mods = names.map((name, i) => ({
       ['review-updates-dark.png', '?modset=1', 'Overview', 1440, 'dark'],
       ['mod-detail-dark.png', `?modset=1&mod=${ids[0]}`, names[0], 1440, 'dark'],
       ['modsets-dark.png', '?view=modsets&modset=1', 'Modsets', 1440, 'dark'],
+      ['modset-import-dark.png', '?view=modsets&modset=1', 'Modsets', 1440, 'dark'],
       ['administration-dark.png', '?view=admin&section=users&modset=1', /^Users/, 1440, 'dark'],
       ['sync-access-dark.png', '?view=admin&section=sync&modset=1', 'Sync access', 1440, 'dark'],
       ['sync-wizard-dark.png', '?view=admin&section=sync&modset=1', 'Sync access', 1440, 'dark'],
@@ -119,6 +130,17 @@ const mods = names.map((name, i) => ({
           await dialog.getByRole('checkbox', { name: /Radio Equipment/ }).uncheck();
           await dialog.getByRole('button', { name: 'Update 1 mod', exact: true }).waitFor();
         }
+      }
+      if (file === 'modset-import-dark.png') {
+        await page.getByRole('button', { name: 'Import modset', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Import modset' });
+        await dialog.getByLabel('Name', { exact: true }).fill('Weekend Server');
+        await dialog.getByLabel('Modset JSON').fill(JSON.stringify([
+          { modId: ids[0], name: names[0], version: '1.4.0' }, { modId: ids[2], name: names[2], version: '1.4.0' },
+          { modId: 'DE00000000000007', name: newMods.DE00000000000007, version: '1.2.0' }, { modId: 'DE00000000000008', name: newMods.DE00000000000008 },
+        ]));
+        await dialog.getByRole('button', { name: 'Validate', exact: true }).click();
+        await dialog.getByRole('list', { name: 'Checked mods' }).waitFor();
       }
       if (file === 'sync-access-dark.png') await page.getByText('Community Server', { exact: true }).waitFor();
       if (file === 'administration-dark.png') await page.getByText('demo-editor', { exact: true }).waitFor();

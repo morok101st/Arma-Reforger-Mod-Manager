@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session, defer, sessionmaker
 
 from app import main as app_main
 from app.database import get_db
@@ -48,7 +48,8 @@ class Upgrade027Mixin:
         self.legacy_tables = [t for t in self.legacy_tables if t != "schema_migrations"]
         before = self.snapshot()
         with Session(self.engine) as db:
-            admin = db.get(User,1)
+            # The old release knows no accent color; the column only exists after the upgrade.
+            admin = db.get(User,1,options=[defer(User.accent_color)])
             token = create_session_token(admin)
             exports = {mid:[r.model_dump() for r in export_modset(db,admin,mid)] for mid in (1,2)}
             self.assertEqual([r["modId"] for r in exports[2]],["CHILD","PARENT"])

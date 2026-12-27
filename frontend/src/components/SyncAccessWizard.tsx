@@ -1,7 +1,7 @@
 import React from "react";
 import type { createApiClient, SyncAccessOverview } from "../lib/api";
 import type { Modset } from "../types";
-import { CustomSelect, Dialog } from "./common";
+import { WizardContent, CustomSelect, Dialog } from "./common";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 
 type Api = ReturnType<typeof createApiClient>;
@@ -41,7 +41,7 @@ export function SyncAccessWizard({api, entry, modsets, onClose, onSaved}: {api: 
   return <Dialog title={entry ? "Edit sync access" : "Create sync access"} onClose={onClose}>
     <form className="dialog-form sync-wizard" onSubmit={next}>
       <ol className="sync-wizard-steps" aria-label="Setup progress">{labels.map((label,index) => <li key={label} aria-current={step === index ? "step" : undefined}>{label}</li>)}</ol>
-      <div className="sync-wizard-content">
+      <WizardContent step={step}>
         <h3 ref={heading} tabIndex={-1}>{labels[step]}</h3>
         <fieldset disabled={action.loading} className="sync-wizard-fields">
         {step === 0 && <>
@@ -69,7 +69,7 @@ export function SyncAccessWizard({api, entry, modsets, onClose, onSaved}: {api: 
         </>}
         </fieldset>
         {action.error && <p className="error-box" role="alert" ref={node => node?.scrollIntoView({ block: "nearest" })}>{action.error}</p>}
-      </div>
+      </WizardContent>
       <div className="dialog-actions">
         <button className="secondary-button compact" type="button" disabled={action.loading} onClick={onClose}>Cancel</button>
         {step > 0 && <button className="secondary-button compact" type="button" disabled={action.loading} onClick={() => {action.setError(null);setStep(step - 1);}}>Back</button>}

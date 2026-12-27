@@ -2,8 +2,9 @@ import type { UserAccountUpdate } from "../types";
 import type { GroupPermission } from "../types";
 import React from "react";
 
-import type { DiscordWebhook, ModsetExport, ThemePreference, UserAccount } from "../types";
+import type { DiscordWebhook, Mod, Modset, ModsetExport, ThemePreference, UserAccount, AccentColor } from "../types";
 import { useAsyncAction } from "./useAsyncAction";
+import type { ImportEntry } from "../lib/modsetImport";
 
 export function useAppActions({
   auth,
@@ -19,6 +20,7 @@ export function useAppActions({
     api: {
       changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<unknown>;
       updateThemePreference: (themePreference: ThemePreference) => Promise<unknown>;
+      updateAccentColor: (accentColor: AccentColor) => Promise<unknown>;
     };
     login: (username: string, password: string) => Promise<unknown>;
     logout: () => Promise<void>;
@@ -28,7 +30,7 @@ export function useAppActions({
     setLoginError: (value: string | null) => void;
   };
   admin: {
-    createUser: (username: string, password: string, role: UserAccount["role"]) => Promise<unknown>;
+    createUser: (username: string, password: string, role: UserAccount["role"]) => Promise<UserAccount>;
     createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
     updateDiscordWebhook: (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
     deleteDiscordWebhook: (webhookId: number) => Promise<void>;
@@ -41,7 +43,7 @@ export function useAppActions({
   mods: {
     loadMods: () => Promise<unknown>;
     loadModsetActivity: (page?: number) => Promise<unknown>;
-    addMod: (modId: string, modsetId?: number) => Promise<{ id: string }>;
+    addMod: (modId: string, modsetId?: number) => Promise<Mod>;
     refreshMod: (id: string) => Promise<unknown>;
     removeMod: (id: string, options?: { deactivateOrphanDependencies?: boolean }) => Promise<unknown>;
     updateInstalledVersion: (nextVersion?: string, options?: { deactivateOrphanDependencies?: boolean }) => Promise<unknown>;
@@ -50,9 +52,10 @@ export function useAppActions({
   modsets: {
     activeModsetId: number | null;
     activateModset: (modsetId: number) => Promise<unknown>;
-    createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<unknown>;
+    createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<Modset>;
     updateModset: (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => Promise<unknown>;
-    duplicateModset: (modsetId: number) => Promise<unknown>;
+    duplicateModset: (modsetId: number) => Promise<Modset>;
+    importModset: (name: string, entries: ImportEntry[]) => Promise<Modset>;
     deleteModset: (modsetId: number) => Promise<unknown>;
     exportModset: (modsetId: number) => Promise<ModsetExport>;
     listModsetMods: (modsetId: number) => Promise<{ current_version?: string | null }[]>;
@@ -99,29 +102,42 @@ export function useAppActions({
     [action, admin, auth],
   );
 
+  // The switch reacts at once. Saves run one after another, so the last choice is the one stored.
+  const themeSaves = React.useRef<Promise<unknown>>(Promise.resolve());
+  const latestTheme = React.useRef<ThemePreference | null>(null);
   const updateThemePreference = React.useCallback(
-    async (themePreference: ThemePreference) => {
-      await action.run(
-        async () => {
-          const user = await auth.api.updateThemePreference(themePreference);
-          auth.setAuthUser(user);
-        },
-        { rethrow: true },
-      );
+    (themePreference: ThemePreference) => {
+      const apply = (theme: ThemePreference) => auth.setAuthUser((user: any) => user && { ...user, theme_preference: theme });
+      latestTheme.current = themePreference;
+      apply(themePreference);
+      themeSaves.current = themeSaves.current
+        .then(() => auth.api.updateThemePreference(themePreference))
+        .catch(error => {
+          if (latestTheme.current !== themePreference) return;
+          apply(themePreference === "dark" ? "light" : "dark");
+          action.setError(error instanceof Error ? error.message : "Could not update theme preference.");
+        });
+    },
+    [action, auth],
+  );
+
+  const updateAccentColor = React.useCallback(
+    async (accentColor: AccentColor) => {
+      await action.run(async () => auth.setAuthUser(await auth.api.updateAccentColor(accentColor)));
     },
     [action, auth],
   );
 
   const createUser = React.useCallback(
     async (username: string, password: string, role: UserAccount["role"]) => {
-      await action.run(() => admin.createUser(username, password, role), { rethrow: true, reportError: false });
+      return action.run(() => admin.createUser(username, password, role), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
 
   const createDiscordWebhook = React.useCallback(
     async (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => {
-      await action.run(() => admin.createDiscordWebhook(payload), { rethrow: true, reportError: false });
+      return action.run(() => admin.createDiscordWebhook(payload), { rethrow: true, reportError: false });
     },
     [action, admin],
   );
@@ -171,12 +187,13 @@ export function useAppActions({
   const addMod = React.useCallback(
     async (modId: string, modsetId: number) => {
       const version = getNavigationVersion();
-      await action.run(
+      return action.run(
         async () => {
           const created = await mods.addMod(modId.trim(), modsetId);
           if (getNavigationVersion() === version) {
             openModView(created.id, modsetId);
             closeAddModDialog();
+            return created;
           }
         },
         { rethrow: true },
@@ -210,7 +227,7 @@ export function useAppActions({
   }, [action, modsets]);
 
   const createModset = React.useCallback(async (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => {
-    await action.run(() => modsets.createModset(name, parentModsetId, orderMode), { rethrow: true });
+    return action.run(() => modsets.createModset(name, parentModsetId, orderMode), { rethrow: true });
   }, [action, modsets]);
 
   const updateModset = React.useCallback(async (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => {
@@ -224,8 +241,11 @@ export function useAppActions({
     await action.run(() => modsets.deleteModset(modsetId), { rethrow: true });
   }, [action, modsets]);
 
+  // The dialog reports its own progress and errors.
+  const importModset = React.useCallback((name: string, entries: ImportEntry[]) => modsets.importModset(name, entries), [modsets]);
+
   const duplicateModset = React.useCallback(async (modsetId: number) => {
-    await action.run(() => modsets.duplicateModset(modsetId), { rethrow: true });
+    return action.run(() => modsets.duplicateModset(modsetId), { rethrow: true });
   }, [action, modsets]);
 
   // The export only holds installed versions, so say what it left out.
@@ -270,6 +290,7 @@ export function useAppActions({
     logout,
     changeOwnPassword,
     updateThemePreference,
+    updateAccentColor,
     createUser,
     createDiscordWebhook,
     updateUserAccount,
@@ -287,6 +308,7 @@ export function useAppActions({
     createModset,
     updateModset,
     duplicateModset,
+    importModset,
     deleteModset,
     exportModset,
     exportNotice,

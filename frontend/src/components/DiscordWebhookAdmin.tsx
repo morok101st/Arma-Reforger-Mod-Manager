@@ -1,8 +1,9 @@
+import { useRowFeedback } from "../hooks/useRowFeedback";
 import React from "react";
 import { CheckSquare2, MinusSquare, Pencil, Plus, Send, Trash2, TriangleAlert, Webhook } from "lucide-react";
 
 import type { DiscordWebhook, Modset } from "../types";
-import { Dialog, DialogTabs, MemberChecklist, RowActions } from "./common";
+import { DialogPresence, Dialog, DialogTabs, MemberChecklist, RowActions } from "./common";
 
 export function DiscordWebhookAdmin({
   webhooks,
@@ -16,13 +17,14 @@ export function DiscordWebhookAdmin({
   webhooks: DiscordWebhook[];
   modsets: Modset[];
   loading: boolean;
-  createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<unknown>;
+  createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
   updateDiscordWebhook: (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => Promise<unknown>;
   deleteDiscordWebhook: (webhookId: number) => Promise<void>;
   testDiscordWebhook: (webhookId: number) => Promise<void>;
 }) {
   const editNameRef = React.useRef<HTMLInputElement>(null);
   const createNameRef = React.useRef<HTMLInputElement>(null);
+  const { reveal, rowProps } = useRowFeedback();
   const [showCreateDialog, setShowCreateDialog] = React.useState(false);
   const [createName, setCreateName] = React.useState("");
   const [createWebhookUrl, setCreateWebhookUrl] = React.useState("");
@@ -53,7 +55,8 @@ export function DiscordWebhookAdmin({
     const webhookUrl = createWebhookUrl.trim();
     if (!name || !webhookUrl || !urlValid(webhookUrl)) return;
     setFormError(null);
-    await createDiscordWebhook({ name, webhook_url: webhookUrl, is_active: createIsActive, modset_ids: createModsetIds });
+    const created = await createDiscordWebhook({ name, webhook_url: webhookUrl, is_active: createIsActive, modset_ids: createModsetIds });
+    reveal(created.id);
     setTestResult(null);
     closeCreate();
   }
@@ -130,7 +133,7 @@ export function DiscordWebhookAdmin({
           <thead><tr><th scope="col">Webhook</th><th scope="col">Endpoint</th><th scope="col">Actions</th></tr></thead>
           <tbody>
           {webhooks.map((webhook) => (
-            <tr key={webhook.id}>
+            <tr key={webhook.id} {...rowProps(webhook.id)}>
               <td className="modset-name-cell">
                 <div className="webhook-row-header">
                   <strong>{webhook.name}</strong>
@@ -140,8 +143,8 @@ export function DiscordWebhookAdmin({
                       {webhook.modset_ids.length === 0
                         ? "0 modsets"
                         : webhook.modset_ids.length === modsets.length
-                          ? `All ${modsets.length} modsets`
-                          : `${webhook.modset_ids.length} modsets`}
+                          ? `All ${modsets.length} ${modsets.length === 1 ? "modset" : "modsets"}`
+                          : `${webhook.modset_ids.length} ${webhook.modset_ids.length === 1 ? "modset" : "modsets"}`}
                     </span>
                     {webhook.is_active && webhook.modset_ids.length === 0 && <span className="resource-info-badge audit-badge failure">Sends no alerts</span>}
                   </div>
@@ -208,7 +211,7 @@ export function DiscordWebhookAdmin({
           </div>)}
       </section>
 
-      {showCreateDialog && (
+      <DialogPresence>{showCreateDialog && (
         <Dialog title="Add Discord webhook" initialFocusRef={createNameRef} onClose={closeCreate}>
           <form className="dialog-form" onSubmit={event => { handleCreate(event).catch(error => setFormError(message(error, "Could not add webhook."))); }}>
             {formError && <p className="error-box" role="alert">{formError}</p>}
@@ -242,9 +245,9 @@ export function DiscordWebhookAdmin({
             </div>
           </form>
         </Dialog>
-      )}
+      )}</DialogPresence>
 
-      {editWebhook && (
+      <DialogPresence>{editWebhook && (
         <Dialog title={`Edit webhook ${editWebhook.name}`} onClose={() => setEditWebhookId(null)}>
           <form className="dialog-form" onSubmit={event => { handleEdit(event).catch(error => setFormError(message(error, "Could not save webhook."))); }}>
             {formError && <p className="error-box" role="alert">{formError}</p>}
@@ -278,9 +281,9 @@ export function DiscordWebhookAdmin({
             </div>
           </form>
         </Dialog>
-      )}
+      )}</DialogPresence>
 
-      {deleteWebhook && (
+      <DialogPresence>{deleteWebhook && (
         <Dialog title={`Delete webhook ${deleteWebhook.name}`} onClose={() => setDeleteWebhookId(null)}>
           <div className="dialog-form">
             <div className="danger-callout">
@@ -314,7 +317,7 @@ export function DiscordWebhookAdmin({
             </div>
           </div>
         </Dialog>
-      )}
+      )}</DialogPresence>
     </>
   );
 }

@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 
 from app.audit import list_modset_activity
 from app.auth import require_current_user
 from app.database import get_db
+from app.modset_import import check_mods, import_modset, name_is_taken
 from app.modset_service import (
     ModSetConflictError,
     ModSetLastDeleteError,
@@ -26,7 +27,7 @@ from app.models import User, ModSet
 from app.router_helpers import audit_event
 from app.schemas_audit import ModsetActivityRead
 from app.schemas_auth import AuthUserRead
-from app.schemas_modsets import ModSetCreate, ModSetExportEntry, ModSetLoadOrderUpdate, ModSetRead, ModSetUpdate, ModSetExportOrderUpdate
+from app.schemas_modsets import ModSetCreate, ModSetExportEntry, ModSetLoadOrderUpdate, ModSetRead, ModSetUpdate, ModSetExportOrderUpdate, ModSetImport, ModSetImportCheck, ModSetImportValidate
 from app.user_service import auth_user_to_read
 
 router = APIRouter(tags=["modsets"])
@@ -35,6 +36,48 @@ router = APIRouter(tags=["modsets"])
 @router.get("/modsets", response_model=list[ModSetRead])
 def api_list_modsets(db: Session = Depends(get_db), current_user: User = Depends(require_current_user)) -> list[ModSetRead]:
     return list_modsets(db, current_user)
+
+
+@router.get("/modsets/import/name-available")
+def api_modset_name_available(
+    name: str = Query(min_length=1, max_length=120),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_current_user),
+) -> dict[str, bool]:
+    return {"available": not name_is_taken(db, name)}
+
+
+# A sync handler: parsing Workshop pages runs in a worker thread, not on the server's event loop.
+@router.post("/modsets/import/validate", response_model=list[ModSetImportCheck])
+def api_validate_modset_import(
+    payload: ModSetImportValidate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_current_user),
+) -> list[ModSetImportCheck]:
+    return check_mods(db, payload.mod_ids)
+
+
+@router.post("/modsets/import", response_model=ModSetRead, status_code=status.HTTP_201_CREATED)
+def api_import_modset(
+    payload: ModSetImport,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_current_user),
+) -> ModSetRead:
+    try:
+        imported = import_modset(db, current_user, payload)
+    except ModSetConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    audit_event(
+        db,
+        action="modset_imported",
+        entity_type="modset",
+        entity_id=str(imported.id),
+        actor=current_user,
+        request=request,
+        detail={"modset_name": imported.name, "mod_count": len(payload.mods)},
+    )
+    return imported
 
 
 @router.post("/modsets", response_model=ModSetRead, status_code=status.HTTP_201_CREATED)

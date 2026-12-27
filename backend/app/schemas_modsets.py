@@ -1,7 +1,8 @@
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, BaseModel, Field, computed_field, field_validator, model_validator
+from pydantic import AfterValidator, AliasChoices, BaseModel, Field, computed_field, field_validator, model_validator
 from app.schemas_groups import GroupPermission
 
 
@@ -96,6 +97,56 @@ class ModSetRead(BaseModel):
         return "parent" if self.export_order_mode == "base" else "independent"
 
     model_config = {"from_attributes": True}
+
+
+ModId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{3,80}$"), AfterValidator(str.upper)]
+
+
+class ModSetImportEntry(BaseModel):
+    modId: ModId
+    version: str | None = Field(default=None, max_length=80)
+
+    @field_validator("version")
+    @classmethod
+    def blank_is_no_version(cls, value: str | None) -> str | None:
+        version = (value or "").strip()
+        # Workbench publishes major.minor.bugfix, and game servers accept nothing else.
+        if version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+            raise ValueError("Version must be three numbers, such as 1.0.0")
+        return version or None
+
+
+class ModSetImport(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    mods: list[ModSetImportEntry] = Field(min_length=1, max_length=1000)
+
+    @field_validator("name")
+    @classmethod
+    def name_is_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Name must not be blank")
+        return value
+
+    @field_validator("mods")
+    @classmethod
+    def ids_are_unique(cls, value: list[ModSetImportEntry]) -> list[ModSetImportEntry]:
+        if len({entry.modId for entry in value}) != len(value):
+            raise ValueError("Duplicate mod IDs are not allowed")
+        return value
+
+
+class ModSetImportValidate(BaseModel):
+    mod_ids: list[ModId] = Field(min_length=1, max_length=8)
+
+
+class ModSetImportCheck(BaseModel):
+    modId: str
+    status: Literal["ok", "not_found", "unavailable"]
+    source: Literal["database", "workshop"] | None = None
+    name: str | None = None
+    latest_version: str | None = None
+    versions: list[str] = Field(default_factory=list)
+    dependencies: list[str] = Field(default_factory=list)
 
 
 class ModSetExportEntry(BaseModel):

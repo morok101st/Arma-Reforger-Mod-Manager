@@ -24,6 +24,10 @@ const base=process.env.ARMM_TEST_URL||'http://127.0.0.1:4178';
   else if(path==='/release-status')data={version:'dev',revision:null,repository_url:'https://github.com/morok101st/Arma-Reforger-Mod-Manager',update:null};
   else if(path==='/scheduler/status')data={scheduler_timezone:'Europe/Berlin',automatic_run_times:['10:00','19:00']};
   else if(path==='/modsets'&&method==='GET')data=sets;
+  else if(path==='/modsets/1/duplicate'&&method==='POST'){
+   data={...sets[0],id:99,name:'Copied base',child_modsets_count:0};
+   sets.push(data);own[99]=[];
+  }
   else if(path==='/modsets'&&method==='POST'){data={...sets[1],id:sets.length+1,name:body.name,parent_modset_id:body.parent_modset_id,order_mode:body.order_mode};sets.push(data);own[data.id]=[];}
   else if(path==='/mods')data=effective(id);
   else if(/^\/modsets\/\d+\/activate$/.test(path)){active=Number(path.split('/')[2]);data=user();}
@@ -40,7 +44,43 @@ const base=process.env.ARMM_TEST_URL||'http://127.0.0.1:4178';
  const shot=async name=>{if(process.env.ARMM_TEST_SCREENSHOTS){fs.mkdirSync(process.env.ARMM_TEST_SCREENSHOTS,{recursive:true});await page.evaluate(()=>document.activeElement?.blur());await page.screenshot({path:`${process.env.ARMM_TEST_SCREENSHOTS}/${name}.png`,fullPage:true});}};
  const go=async q=>{await page.goto(base+q);await page.getByRole('button',{name:'Workspace',exact:true}).waitFor();};
  const choose=async(label,option)=>{const tab=page.getByRole('tab',{name:'Parent & order',exact:true});if(await tab.count())await tab.click();await page.getByRole('combobox',{name:label,exact:true}).click();await page.getByRole('option',{name:option,exact:true}).click();};
- await go('?modset=2&mod=FRAMEWORK');await page.getByText('Installed version inherited from',{exact:false}).waitFor();
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:900});
+  await go('?view=modsets&modset=2');
+  await page.getByRole('button',{name:'Create modset',exact:true}).click();
+  const layout=()=>page.locator('dialog[open] .dialog-panel').evaluate(panel=>[
+   panel.getBoundingClientRect().top,panel.querySelector('.dialog-actions').getBoundingClientRect().top
+  ]);
+  const initial=await layout();
+  await choose('Parent modset','101st Core');
+  await page.getByRole('combobox',{name:'Export order mode'}).waitFor();
+  assert.deepEqual(await layout(),initial);
+  await page.keyboard.press('Escape');
+ }
+ const versionLayout = async id => {
+  await go('?modset=2&mod='+id);
+  return page.locator('.mod-version-section').evaluate(card => {
+   const copy = card.querySelector('.mod-copy-action').getBoundingClientRect();
+   return [card.offsetHeight, card.querySelector('.mod-version-comparison').offsetTop, copy.left, copy.top - card.getBoundingClientRect().top];
+  });
+ };
+ for (const width of [390, 970, 1440]) {
+  await page.setViewportSize({width,height:1000});
+  const layout = await versionLayout('MAP001');
+  const original = own[1][0];
+  for (const [status, current_version] of [['NOT_INSTALLED',null],['UP_TO_DATE','3.0'],['UPDATE_AVAILABLE','1.4.2']]) {
+   own[1][0] = {...original, status, current_version};
+   assert.deepEqual(await versionLayout('FRAMEWORK'), layout);
+   if (!current_version) {
+    await page.locator('.mod-version-status .no-installed').waitFor();
+    assert.equal(await page.locator('.mod-version-status').innerText(), 'No installed version');
+    assert(await page.locator('.mod-copy-action').isDisabled());
+   }
+  }
+  own[1][0] = original;
+ }
+ await page.getByText('Installed version inherited from',{exact:false}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Open parent'}).getAttribute('href'), '?modset=1&mod=FRAMEWORK');
  assert.equal(await page.getByRole('button',{name:'Save version',exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Remove mod',exact:true}).count(),0);
  const browserRows=()=>page.locator('.sidebar .mod-row strong').allTextContents();
  assert(await page.getByRole('checkbox',{name:'Child mods first',exact:true}).isChecked());
@@ -92,6 +132,7 @@ const base=process.env.ARMM_TEST_URL||'http://127.0.0.1:4178';
  await orderTable.getByRole('cell', { name: 'Export position 1 for Framework' }).waitFor();
 
  await go('?view=modsets&modset=2');await page.getByRole('button',{name:'Create modset',exact:true}).click();await page.getByRole('dialog').getByLabel('Name',{exact:true}).fill('New mission');await choose('Parent modset','101st Core');await page.getByRole('dialog').getByText('Users need read access to the parent',{exact:true}).waitFor();await page.getByRole('button',{name:'Create',exact:true}).click();await page.getByRole('button',{name:'Open modset New mission',exact:true}).waitFor();assert(writes.some(r=>r.path==='/modsets'&&r.body.parent_modset_id===1));
+ await page.locator('tr[data-confirmed]').filter({hasText:'New mission'}).waitFor();
  // A menu without room below opens upwards and stays fully visible.
  const lastRow=page.locator('.modsets-directory tbody tr').last();await lastRow.scrollIntoViewIfNeeded();const lastBox=await lastRow.boundingBox();await page.setViewportSize({width:1440,height:Math.ceil(lastBox.y+lastBox.height)});await lastRow.locator('summary').click();const menuBox=await lastRow.locator('.modset-more > div').boundingBox();assert(menuBox.y>=0&&menuBox.y+menuBox.height<=page.viewportSize().height,JSON.stringify(menuBox));await lastRow.locator('summary').click();await page.setViewportSize({width:1440,height:1000});
  // A parent only states its children; there is nothing to choose.
@@ -120,5 +161,19 @@ const base=process.env.ARMM_TEST_URL||'http://127.0.0.1:4178';
   currentTheme=theme;await page.setViewportSize({width,height:900});await go('?modset=2&mod=FRAMEWORK');await page.getByText('Installed version inherited from',{exact:false}).waitFor();await page.waitForTimeout(250);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot(`inherited-${theme}-${width}`);if(width<900){await page.getByRole('button',{name:'Open mod list',exact:true}).click();await page.getByRole('checkbox',{name:'Child mods first',exact:true}).waitFor();assert(await page.getByRole('checkbox',{name:'Child mods first',exact:true}).isChecked());await page.waitForTimeout(300);await shot(`child-mods-first-${theme}-${width}`);await page.getByRole('dialog',{name:'Mod management',exact:true}).getByRole('button',{name:'Close mod list',exact:true}).click();}
   await go('?view=modsets&modset=2');await page.getByRole('button',{name:'Create modset',exact:true}).click();await page.getByRole('dialog').waitFor();assert(await page.locator('.parent-modset-form').evaluate(form=>form.scrollWidth<=form.clientWidth+1), await page.locator('.parent-modset-form').evaluate(form=>JSON.stringify({width:innerWidth,form:[form.clientWidth,form.scrollWidth],overflow:[...form.querySelectorAll('*')].filter(n=>n.getBoundingClientRect().right>form.getBoundingClientRect().right+1).map(n=>({tag:n.tagName,cls:n.className,width:n.getBoundingClientRect().width,scroll:n.scrollWidth}))}))); await page.waitForTimeout(250);await shot(`create-${theme}-${width}`);await page.keyboard.press('Escape');await go('?modset=2');await page.getByRole('button',{name:'Expand',exact:true}).first().click();await page.waitForTimeout(250);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot(`merged-order-${theme}-${width}`);
  }
+ await go('?view=modsets&modset=2');
+ const search=page.getByRole('searchbox',{name:'Search modsets'});
+ await search.fill('101st Core');
+ await page.locator('.modsets-table summary').first().click();
+ await page.getByRole('button',{name:'Duplicate',exact:true}).click();
+ const copy=page.locator('.modsets-table tr[data-confirmed]').filter({hasText:'Copied base'});
+ await copy.waitFor();
+ assert.equal(await search.inputValue(),'');
+ await page.getByText('Modset duplicated.',{exact:true}).waitFor();
+ await copy.locator('summary').click();
+ await page.getByRole('button',{name:'Edit',exact:true}).click();
+ await page.getByRole('dialog').getByLabel('Name',{exact:true}).fill('Renamed base');
+ await page.getByRole('button',{name:'Save',exact:true}).click();
+ await page.getByText('Changes saved.',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);await browser.close();console.log('Parent modset browser checks passed: binding versions, sequence-only export positions in both modes, create/link/conflict/retry/detach, both themes at 320–1440px.');
 })().catch(e=>{console.error(e);process.exit(1);});

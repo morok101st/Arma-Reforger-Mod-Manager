@@ -3,6 +3,7 @@ import { CheckCircle2, MoreHorizontal, X, Info as InfoIcon, RefreshCw, TriangleA
 
 import { UNKNOWN_VALUE, statusLabel } from "../lib/utils";
 import type { ModStatus } from "../types";
+import { useExitTransition } from "../hooks/useExitTransition";
 
 export function focusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [tabindex]:not([tabindex="-1"])'))
@@ -47,17 +48,50 @@ export function RowActions({ label, children }: { label: string; children: React
   </div>;
 }
 
+export function DisclosurePanel({ expanded, children, className = "", id, ref }: {
+  expanded: boolean;
+  children: React.ReactNode;
+  className?: string;
+  id?: string;
+  ref?: React.Ref<HTMLDivElement>;
+}) {
+  return <div ref={ref} id={id} className={`disclosure-panel ${className}`} inert={!expanded} aria-hidden={!expanded}>
+    <div>{children}</div>
+  </div>;
+}
+
+const DialogContext = React.createContext<{
+  open: boolean;
+  ref: React.RefObject<HTMLDialogElement | null>;
+} | null>(null);
+
+// Keep the last dialog content during its exit, including dialogs owned by a wizard.
+export function DialogPresence({ children }: { children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDialogElement>(null);
+  const open = Boolean(children);
+  const mounted = useExitTransition(open, ref);
+  const [last, setLast] = React.useState({ open, children, key: 0 });
+  const content = open ? children : mounted ? last.children : null;
+  // Reopening during the fade must start a fresh form, not resume the old one.
+  const key = open && !last.open ? last.key + 1 : last.key;
+  if (open !== last.open || content !== last.children) setLast({ open, children: content, key });
+  if (!mounted) return null;
+  return <DialogContext.Provider key={key} value={{ open, ref }}>{content}</DialogContext.Provider>;
+}
+
 export function Dialog({ title, children, onClose, initialFocusRef }: {
   title: string;
   children: React.ReactNode;
   onClose: () => void;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
-  const dialogRef = React.useRef<HTMLDialogElement>(null);
+  const presence = React.useContext(DialogContext);
+  if (!presence) throw new Error("Dialog requires DialogPresence");
+  const { open, ref: dialogRef } = presence;
   const titleId = React.useId();
   React.useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog || !open) return;
     const opener = document.activeElement;
     dialog.showModal();
     const initialFocus = initialFocusRef?.current
@@ -71,10 +105,10 @@ export function Dialog({ title, children, onClose, initialFocusRef }: {
       }
       if (!document.querySelector("dialog[open]")) document.documentElement.classList.remove("dialog-open");
     };
-  }, [initialFocusRef]);
+  }, [initialFocusRef, open]);
 
   return (
-    <dialog ref={dialogRef} className="dialog-backdrop" aria-labelledby={titleId}
+    <dialog ref={dialogRef} className="dialog-backdrop" aria-labelledby={titleId} inert={!open} aria-hidden={!open}
       onKeyDown={event => {
         if (event.key !== "Tab") return;
         const items = focusableElements(event.currentTarget);
@@ -122,6 +156,21 @@ export function DialogTabs<K extends string>({ label, tabs, active, onChange, st
         {...(stableHeight ? { "data-inactive": active !== tab.key ? true : undefined } : { hidden: active !== tab.key })}>{tab.content}</div>)}
     </div>
   </>;
+}
+
+export function WizardContent({ step, children }: { step: number; children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const previous = React.useRef(step);
+  React.useLayoutEffect(() => {
+    if (previous.current === step || !ref.current) return;
+    previous.current = step;
+    const panel = ref.current;
+    panel.scrollTop = 0;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const fade = panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    return () => fade.cancel();
+  }, [step]);
+  return <div ref={ref} className="sync-wizard-content">{children}</div>;
 }
 
 export function ParentAccessNotice({ parentName }: { parentName: string | null | undefined }) {

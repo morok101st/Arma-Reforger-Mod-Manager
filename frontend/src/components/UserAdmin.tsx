@@ -1,4 +1,5 @@
-import type { UserAccountUpdate } from "../types";
+import { useRowFeedback } from "../hooks/useRowFeedback";
+import type { UserAccountUpdate, AccentColor } from "../types";
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
@@ -6,12 +7,17 @@ import { ChevronDown, Pencil, Plus, RefreshCw, Save, Trash2, Users, UsersRound, 
 
 import { auditActionLabel, auditDetailRows, auditEntityLine, auditFilterLabel, auditSeverity, formatDate } from "../lib/utils";
 import type { AuditFilter, AuditLog, AuthUser, DiscordWebhook, Modset, UserAccount, UserRole } from "../types";
-import { CustomSelect, Dialog, DialogTabs, Info, MemberChecklist, RowActions } from "./common";
+import { DialogPresence, CustomSelect, Dialog, DialogTabs, Info, MemberChecklist, RowActions } from "./common";
 import { DiscordWebhookAdmin } from "./DiscordWebhookAdmin";
 import type { UserGroup } from "../types";
 import type { SyncAccessOverview } from "../lib/api";
 
 const roleLabels: Record<UserRole, string> = { user: "User", admin: "Admin" };
+
+const ACCENT_COLORS: { value: AccentColor; label: string; swatch: string }[] = [
+  { value: "green", label: "Green", swatch: "#2f6f5f" },
+  { value: "blue", label: "Blue", swatch: "#2f5fd0" },
+];
 
 export type AdminSection = "account" | "users" | "groups" | "discord" | "sync" | "audit";
 
@@ -35,6 +41,7 @@ export function UserAdmin({
   auditFilter,
   onAuditFilterChange,
   changeOwnPassword,
+  updateAccentColor,
   createDiscordWebhook,
   createUser,
   updateDiscordWebhook,
@@ -68,8 +75,9 @@ export function UserAdmin({
   auditFilter: AuditFilter;
   onAuditFilterChange: (filter: AuditFilter) => void;
   changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<unknown>;
-  createUser: (username: string, password: string, role: UserRole) => Promise<void>;
+  updateAccentColor: (accentColor: AccentColor) => Promise<void>;
+  createDiscordWebhook: (payload: { name: string; webhook_url: string; is_active: boolean; modset_ids?: number[] }) => Promise<DiscordWebhook>;
+  createUser: (username: string, password: string, role: UserRole) => Promise<UserAccount>;
   updateDiscordWebhook: (webhookId: number, payload: { name?: string; webhook_url?: string; is_active?: boolean; modset_ids?: number[] }) => Promise<unknown>;
   updateUserAccount: (userId: number, payload: UserAccountUpdate) => Promise<void>;
   deleteUser: (userId: number) => Promise<void>;
@@ -85,6 +93,7 @@ export function UserAdmin({
   const effectiveSection = currentUser.role === "admin" ? section : "account";
   const createNameRef = React.useRef<HTMLInputElement>(null);
   const currentPasswordRef = React.useRef<HTMLInputElement>(null);
+  const { reveal, rowProps } = useRowFeedback();
   const [showPasswordDialog, setShowPasswordDialog] = React.useState(false);
   const [userSearch, setUserSearch] = React.useState("");
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -105,15 +114,22 @@ export function UserAdmin({
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   // Sync keys keep working when their issuer loses access, so the dialogs have to say so.
-  const [syncRows, setSyncRows] = React.useState<SyncAccessOverview[] | null>(null);
+  const [syncRows, setSyncRows] = React.useState<SyncAccessOverview[]>([]);
   const [syncCheckFailed, setSyncCheckFailed] = React.useState(false);
-  function checkSyncKeys() {
-    setSyncRows(null);
-    setSyncCheckFailed(false);
-    listSyncAccess().then(setSyncRows).catch(() => setSyncCheckFailed(true));
+  const syncRequest = React.useRef(0);
+  React.useEffect(() => () => { syncRequest.current++; }, [effectiveSection]);
+  // The dialogs open once the check is done, so a late warning never moves their buttons.
+  function afterSyncKeyCheck(open: () => void) {
+    const request = ++syncRequest.current;
+    listSyncAccess().then(rows => ({ rows, failed: false }), () => ({ rows: [], failed: true })).then(result => {
+      if (request !== syncRequest.current) return;
+      setSyncRows(result.rows);
+      setSyncCheckFailed(result.failed);
+      open();
+    });
   }
   function renderSyncKeyWarning(user: UserAccount) {
-    const names = (syncRows ?? []).filter(row => row.created_by_user_id === user.id && row.can_enable).map(row => row.configuration?.name ?? row.modset_name);
+    const names = syncRows.filter(row => row.created_by_user_id === user.id && row.can_enable).map(row => row.configuration?.name ?? row.modset_name);
     if (!syncCheckFailed && names.length === 0) return null;
     return <div className="danger-callout" role="status">
       <TriangleAlert className="status-icon warn" size={20} />
@@ -159,7 +175,9 @@ export function UserAdmin({
     event.preventDefault();
     setFormError(null);
     if (!usernameValid || newPassword.length < 12) return;
-    await createUser(newUsername.trim(), newPassword, newRole);
+    const created = await createUser(newUsername.trim(), newPassword, newRole);
+    if (!created.username.toLocaleLowerCase().includes(userSearch.trim().toLocaleLowerCase())) setUserSearch("");
+    reveal(created.id);
     closeCreateUser();
   }
 
@@ -173,7 +191,6 @@ export function UserAdmin({
 
   function openEditUser(user: UserAccount) {
     setFormError(null);
-    checkSyncKeys();
     setEditUserId(user.id);
     setEditTab("account");
     setEditRole(user.role);
@@ -236,7 +253,23 @@ export function UserAdmin({
             <p className="muted">This account signs in through OIDC and has no local ARMM password.</p>
           </div>
         )}
-        {showPasswordDialog && <Dialog title="Change password" initialFocusRef={currentPasswordRef} onClose={closePasswordDialog}>
+        {/* The accent only exists in light mode. */}
+        {currentUser.theme_preference === "light" && (
+          <div className="content-section">
+            <h2 className="section-title">Appearance</h2>
+            <fieldset className="accent-picker" aria-describedby="accent-hint">
+              <legend>Accent color</legend>
+              {ACCENT_COLORS.map(option => <label key={option.value}>
+                <input type="radio" name="accent-color" value={option.value} checked={(currentUser.accent_color ?? "green") === option.value} onChange={() => { updateAccentColor(option.value).catch(() => null); }} />
+                <span className="accent-swatch" style={{ background: option.swatch }} aria-hidden="true" />
+                {option.label}
+              </label>)}
+            </fieldset>
+            <p className="muted" id="accent-hint">Applies to light mode.</p>
+          </div>
+        )}
+
+        <DialogPresence>{showPasswordDialog && <Dialog title="Change password" initialFocusRef={currentPasswordRef} onClose={closePasswordDialog}>
           <form className="dialog-form" onSubmit={event => { handleOwnPasswordChange(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not change password.")); }}>
             <label>
               Current password
@@ -256,7 +289,7 @@ export function UserAdmin({
               <button className="primary-button compact" disabled={loading || !currentPassword || newOwnPassword.length < 12 || !repeatedPassword}>Change password</button>
             </div>
           </form>
-        </Dialog>}
+        </Dialog>}</DialogPresence>
       </section>}
 
       {currentUser.role === "admin" && (
@@ -278,7 +311,7 @@ export function UserAdmin({
               <thead><tr><th scope="col">User</th><th scope="col">Authentication</th><th scope="col">Last login</th><th scope="col">Actions</th></tr></thead>
               <tbody>{users.filter(user => user.username.toLocaleLowerCase().includes(userSearch.trim().toLocaleLowerCase())).map((user) => {
                 const memberships = groups.filter(group => group.user_ids.includes(user.id) || group.oidc_user_ids?.includes(user.id));
-                return <tr key={user.id}>
+                return <tr key={user.id} {...rowProps(user.id)}>
                   <td className="modset-name-cell">
                     <div className="user-row-header">
                       <strong>{user.username}</strong>
@@ -290,10 +323,10 @@ export function UserAdmin({
                   <td><span className="mobile-cell-label">Last login</span>{formatDate(user.last_login_at) ?? "Never"}</td>
                   <td>
                     <RowActions label={`More actions for user ${user.username}`}>
-                      <button disabled={loading || !groupsLoad.loaded || Boolean(groupsLoad.error)} title={groupsLoad.error ? "Group memberships could not be loaded." : undefined} onClick={() => openEditUser(user)} type="button">
+                      <button disabled={loading || !groupsLoad.loaded || Boolean(groupsLoad.error)} title={groupsLoad.error ? "Group memberships could not be loaded." : undefined} onClick={() => afterSyncKeyCheck(() => openEditUser(user))} type="button">
                         <Pencil size={16} /> Edit
                       </button>
-                      <button className="modset-delete-action" disabled={loading || user.id === currentUser.id} title={user.id === currentUser.id ? "You cannot delete your own account." : undefined} onClick={() => { setDeleteError(null); checkSyncKeys(); setDeleteUserId(user.id); }} type="button">
+                      <button className="modset-delete-action" disabled={loading || user.id === currentUser.id} title={user.id === currentUser.id ? "You cannot delete your own account." : undefined} onClick={() => afterSyncKeyCheck(() => { setDeleteError(null); setDeleteUserId(user.id); })} type="button">
                         <Trash2 size={16} /> Delete
                       </button>
                     </RowActions>
@@ -321,7 +354,7 @@ export function UserAdmin({
             testDiscordWebhook={testDiscordWebhook}
           />}</>}
 
-          {showCreateUserDialog && (
+          <DialogPresence>{showCreateUserDialog && (
             <Dialog title="Create user" initialFocusRef={createNameRef} onClose={closeCreateUser}>
               <form className="dialog-form" onSubmit={event => { handleCreateUser(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not create user.")); }}>
                 {formError && <p className="error-box" role="alert">{formError}</p>}
@@ -361,14 +394,14 @@ export function UserAdmin({
                 </div>
               </form>
             </Dialog>
-          )}
+          )}</DialogPresence>
 
-          {editUser && (
+          <DialogPresence>{editUser && (
             <Dialog title={`Edit user ${editUser.username}`} onClose={() => setEditUserId(null)}>
               <form className="dialog-form" onSubmit={event => { handleEditUser(event).catch(error => setFormError(error instanceof Error ? error.message : "Could not save user.")); }}>
                 {formError && <p className="error-box" role="alert">{formError}</p>}
                 <ResourceStatus state={groupsLoad} label="group memberships" />
-                {((editUser.is_active && !editIsActive) || (editUser.role === "admin" && editRole !== "admin")) && renderSyncKeyWarning(editUser)}
+                {renderSyncKeyWarning(editUser)}
                 <DialogTabs stableHeight label="User settings" active={editTab} onChange={setEditTab} tabs={[
                   { key: "account", label: "Account", content: <div className="dialog-form">
                     <label>
@@ -433,9 +466,9 @@ export function UserAdmin({
                 </div>
               </form>
             </Dialog>
-          )}
+          )}</DialogPresence>
 
-          {deleteTarget && (
+          <DialogPresence>{deleteTarget && (
             <Dialog title={`Delete user ${deleteTarget.username}`} onClose={() => setDeleteUserId(null)}>
               <div className="dialog-form">
                 {Boolean(ownedModsets) && <div className="danger-callout">
@@ -468,7 +501,7 @@ export function UserAdmin({
                 </div>
               </div>
             </Dialog>
-          )}
+          )}</DialogPresence>
 
           {effectiveSection === "audit" && <section className="content-section admin-section">
             <div className="section-title-row">

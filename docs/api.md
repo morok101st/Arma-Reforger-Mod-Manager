@@ -1,6 +1,6 @@
 # API and automation
 
-This page describes **0.2.8**; see [release scope](changes-since-0.2.7.md). The authenticated OpenAPI schema at `/api/openapi.json` is the exhaustive route and payload reference for the deployed build.
+This page describes the current development build. The authenticated OpenAPI schema at `/api/openapi.json` is the exhaustive route and payload reference for the deployed build.
 
 ## Authentication and permissions
 
@@ -15,6 +15,10 @@ curl --fail-with-body --cookie cookies.txt   'https://armm.example.com/api/mods?
 ```
 
 Use explicit `modset_id` for automation so another tab cannot change the intended context. Read/export/job-status requires read access; mod edits and refresh requests require write access; source-modset deletion and grant management require owner/admin access. Inaccessible modsets return 404; read-only writes return 403; invalid/disabled sessions return 401. A service account is an ordinary account with group grants, not a special API-token identity.
+
+## Appearance
+
+`PATCH /api/auth/theme` with `{ "theme_preference": "dark" }` or `"light"`, and `PATCH /api/auth/accent` with `{ "accent_color": "green" }` or `"blue"`, store the signed-in user's choice. The accent color applies to light mode only. `GET /api/auth/me` returns both.
 
 ## Individual manual checks
 
@@ -61,6 +65,12 @@ Existing `PUT /api/admin/users/{user_id}/groups` and `PATCH /api/users/{user_id}
 Export uses `GET /api/modsets/{modset_id}/export`. Entries are `{modId, name, version}` and include only installed versions. Save a complete order with `PUT /api/modsets/{modset_id}/export-order` and `{ "mod_ids": ["FIRST_ID", "SECOND_ID"] }`. `export_position` in mod responses is the 1-based final position (null for uninstalled entries). Incomplete or stale lists return 409, duplicate IDs return 400, and following mode forbids changing relative parent order. See [parent/child modsets](parent-child-modsets.md) for permission and inheritance rules. Existing numeric `PATCH /api/modsets/{modset_id}/load-order` and per-mod `load_order` calls remain compatible.
 
 Modset activity and administrator audit reads support `limit`/`offset`. On `GET /api/audit`, the optional `category` parameter filters the full audit log before pagination. Supported values are `auth`, `user`, `modset`, `mod`, `integration` and `failures`. Omit it to list all categories. Browser navigation uses `modset`, while the API uses `modset_id`; see [URL examples](user-guide.md#links-keyboard-access-and-recovery).
+
+## Modset import
+
+Import is two steps and needs a login. `POST /api/modsets/import/validate` with `{ "mod_ids": [...] }` checks up to 8 mods per request against the Workshop (at most 8 Workshop lookups at once across all requests) and returns `modId`, `status` (`ok`, `not_found`, `unavailable`), `source` (`database` if a modset already uses the mod, else `workshop`), `name`, `latest_version`, known `versions` and `dependencies` for each. `GET /api/modsets/import/name-available?name=...` returns `{ "available": true }`. Metadata checked within the last 24 hours is reused. Validate the listed mods first, then the dependencies they return.
+
+`POST /api/modsets/import` with `{ "name": "Server A", "mods": [{ "modId": "...", "version": "1.0.0" }] }` creates a private modset in one step without contacting the Workshop. It accepts exported entries, up to 1000; `version` is optional and must be three numbers such as `1.0.0` if set. It returns 409 if the name exists or a mod has not been validated, and 422 for duplicate or malformed IDs.
 
 ## Sync access
 

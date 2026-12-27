@@ -45,16 +45,18 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       auth_provider: "local",
       has_local_password: true,
     });
+    const versions = [];
     const mod = (id, set) => ({
       id,
       name: `${set === 1 ? "Operations" : "Reserve"} ${id}`,
+      size: id === "ABC" ? "1.2 KB" : "987.65 MB",
       current_version: installedVersions.get(`${set}:${id}`) ?? "1.0",
       latest_version: latestVersions.get(`${set}:${id}`) ?? "2.0",
       status: installedVersions.get(`${set}:${id}`) === (latestVersions.get(`${set}:${id}`) ?? "2.0")
         ? "UP_TO_DATE" : "UPDATE_AVAILABLE",
       dependencies: [],
       dependents: [],
-      versions: [],
+      versions,
       blocking_dependents: [],
       core_dependents: [],
       load_order: 500,
@@ -182,6 +184,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       failures,
       requests,
       errors,
+      versions,
       addAttentionFixtures(count = 6) {
         for (let index = 1; index <= count; index++) {
           const id = `EXTRA${index}`;
@@ -388,6 +391,46 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await page.getByRole("button", { name: "Clear filter: Update available", exact: true }).waitFor();
       await page.waitForFunction(() => window.workspaceAnimations.includes("filter"));
     });
+    await test("overview disclosures open, reverse and respect reduced motion", async (f) => {
+      const p = f.page;
+      f.addAttentionFixtures();
+      await f.start("?modset=1");
+      for (const width of [1440, 320]) {
+        await p.setViewportSize({ width, height: 800 });
+        for (const selector of [".priority-card", ".export-order-card", ".activity-card"]) {
+          const card = p.locator(selector);
+          const toggle = card.locator("button[aria-expanded]").first();
+          const panel = card.locator(".dashboard-disclosure");
+          const settle = () => panel.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+          await p.emulateMedia({ reducedMotion: "no-preference" });
+          await toggle.click();
+          await settle();
+          assert((await panel.boundingBox()).height > 0);
+          if (selector !== ".priority-card") {
+            await p.waitForFunction(selector => {
+              const rect = document.querySelector(selector).getBoundingClientRect();
+              const toolbar = document.querySelector(".workspace-toolbar");
+              const top = getComputedStyle(toolbar).position === "sticky" ? toolbar.getBoundingClientRect().bottom : 0;
+              return rect.top >= top && (rect.bottom <= innerHeight || rect.top <= top + 13);
+            }, selector, { timeout: 3000 });
+          }
+          assert.equal(await panel.evaluate(el => el.inert), false);
+          await toggle.click();
+          await toggle.evaluate(el => el.click());
+          await settle();
+          assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+          await toggle.click();
+          await settle();
+          assert(await panel.evaluate(el => el.inert && el.offsetHeight === 0));
+          await p.emulateMedia({ reducedMotion: "reduce" });
+          await toggle.click();
+          assert(await panel.evaluate(el => el.offsetHeight > 0 && !el.getAnimations().length));
+          await toggle.click();
+          assert(await panel.evaluate(el => el.offsetHeight === 0));
+          assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        }
+      }
+    });
     await test("mobile overview prioritizes statuses and shows the full attention list", async (f) => {
       const p = f.page;
       f.addAttentionFixtures();
@@ -400,11 +443,17 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert((await p.locator(".dashboard-stats").boundingBox()).y > bounds.y);
       assert.equal(await health.getByRole("button").count(), 4);
       const attention = p.locator(".priority-card");
-      assert.equal(await attention.locator(".compact-list button").count(), 6);
+      const extra = attention.locator(".attention-extra");
+      assert.equal((await extra.boundingBox()).height, 0);
+      assert(await extra.evaluate(el => el.inert));
+      assert.equal(await attention.locator(".compact-list").getByRole("button").count(), 6);
       await attention.getByRole("button", { name: "Show all", exact: true }).click();
-      assert.equal(await attention.locator(".compact-list button").count(), 8);
+      assert.equal(await attention.locator(".compact-list").getByRole("button").count(), 8);
+      await extra.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+      assert((await extra.boundingBox()).height > 0);
+      assert.equal(await extra.evaluate(el => el.inert), false);
       await attention.getByRole("button", { name: "Show fewer", exact: true }).click();
-      assert.equal(await attention.locator(".compact-list button").count(), 6);
+      assert.equal(await attention.locator(".compact-list").getByRole("button").count(), 6);
       await p.getByRole("button", { name: "Open mod list", exact: true }).click();
       await p.getByLabel("Search mods").fill("ABC");
       await p.getByRole("button", { name: "Close mod list", exact: true }).first().click();
@@ -424,7 +473,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await health.waitFor();
       assert((await p.locator(".dashboard-stats").boundingBox()).y < (await health.boundingBox()).y);
       await attention.getByRole("button", { name: "Show all", exact: true }).click();
-      assert.equal(await attention.locator(".compact-list button").count(), 8);
+      assert.equal(await attention.locator(".compact-list").getByRole("button").count(), 8);
       assert.equal(await attention.locator(".section-count").innerText(), "8");
     });
     await test("refresh survives reload and second tab, completes and retries after interruption", async (f) => {
@@ -555,7 +604,84 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert.equal(await dialog.getByRole("checkbox").count(), 1);
       assert.equal(await def.isChecked(), true);
       await dialog.getByRole("button", { name: "Update 1 mod", exact: true }).click();
-      await button.waitFor({state: "hidden"});
+      await dialog.waitFor({state: "hidden"});
+      assert(await button.isDisabled());
+    });
+    await test("mod details keep metadata aligned and review updates for the whole modset", async ({page, start}) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await start("?modset=1&mod=ABC");
+      const lastChecked = page.locator(".mod-header-metadata").getByText("Last checked", { exact: true });
+      const position = () => lastChecked.evaluate(el => el.getBoundingClientRect().left);
+      const left = await position();
+      await page.getByRole("button", { name: /Operations DEF/ }).click();
+      await page.getByRole("heading", { name: "Operations DEF" }).waitFor();
+      assert.equal(await position(), left);
+      await page.getByRole("button", { name: "Review updates" }).click();
+      const dialog = page.getByRole("dialog", { name: "Review updates" });
+      assert.equal(await dialog.getByRole("checkbox").count(), 2);
+      await dialog.getByRole("button", { name: "Update 2 mods" }).click();
+      await page.getByText("2 mods updated.", { exact: true }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("mod"), "DEF");
+      assert(await page.getByRole("button", { name: "Review updates" }).isDisabled());
+    });
+    for (const width of [1440, 390]) {
+      await test(`version feedback stays in place and changelog toggles at ${width}px`, async f => {
+        f.versions.push({ version: "2.0", changelog: "Updated terrain" }, { version: "1.0", changelog: "Initial release" });
+        const p = f.page;
+        await p.setViewportSize({ width, height: 900 });
+        await f.start("?modset=1&mod=ABC");
+        const height = () => p.locator(".mod-version-section").evaluate(el => el.offsetHeight);
+        const initial = await height();
+        await p.getByRole("button", { name: "Check updates", exact: true }).click();
+        await p.locator(".mod-feedback[aria-hidden=false] .refresh-spin").waitFor();
+        assert.equal(await height(), initial);
+        f.finishRefresh(1, "ABC", "succeeded");
+        await p.getByText("Update check completed.", { exact: true }).waitFor();
+        assert.equal(await height(), initial);
+        await p.getByRole("button", { name: "Set to latest" }).click();
+        await p.getByText("Installed version saved.", { exact: true }).waitFor();
+        assert.equal(await height(), initial);
+        const item = p.locator(".changelog-entry").last();
+        const toggle = item.getByRole("button");
+        const panel = item.locator(".changelog-disclosure");
+        assert.equal((await panel.boundingBox()).height, 0);
+        await toggle.click();
+        await panel.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+        assert((await panel.boundingBox()).height > 0);
+        await p.emulateMedia({ reducedMotion: "reduce" });
+        await toggle.click();
+        assert(await panel.evaluate(el => el.inert && !el.offsetHeight && !el.getAnimations().length));
+      });
+    }
+    await test("mod controls handle interrupted transitions and restore keyboard focus", async ({page, start}) => {
+      await start("?modset=1&mod=ABC");
+      const filters = page.getByRole("button", { name: "Show filters" });
+      const panel = page.locator(".browser-filters");
+      await filters.click();
+      await filters.press("Enter");
+      assert(await panel.evaluate(el => el.inert));
+      await filters.press("Enter");
+      await panel.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+      assert(await panel.evaluate(el => !el.inert && el.offsetHeight > 0));
+      const version = page.getByRole("combobox", { name: "Installed version" });
+      await version.click();
+      await page.keyboard.press("Escape");
+      await version.press("Enter");
+      await page.getByRole("option", { name: "No installed version", exact: true }).click();
+      const save = page.getByRole("button", { name: "Save version" });
+      await save.click();
+      await page.getByRole("dialog", { name: "Dependency follow-up" }).waitFor();
+      await page.keyboard.press("Escape");
+      assert(await save.evaluate(el => document.activeElement === el));
+      await page.locator(".mod-detail dialog").waitFor({ state: "detached" });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await filters.click();
+      assert(await panel.evaluate(el => !el.offsetHeight && !el.getAnimations().length));
+      const remove = page.getByRole("button", { name: "Remove mod", exact: true });
+      await remove.click();
+      assert(await page.getByRole("dialog").evaluate(el => !el.getAnimations().length));
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      assert(await remove.evaluate(el => document.activeElement === el));
     });
     await test("the version editor offers one action for the latest version or a pending selection", async (f) => {
       const p = f.page;
@@ -590,11 +716,16 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await p.getByRole("option", { name: /3\.0/ }).click();
       const save = p.getByRole("button", { name: "Save version", exact: true });
       await save.click();
-      await p.getByRole("status").filter({ hasText: "Installed version saved." }).waitFor();
+      await p.getByRole("status").getByText("Installed version saved.", { exact: true }).waitFor();
       await save.locator(".lucide-circle-check").waitFor();
+      // The confirmation icon must not wrap the label onto a second line.
+      const select = p.getByRole("combobox", { name: "Installed version", exact: true });
+      assert.equal((await save.boundingBox()).height, (await select.boundingBox()).height);
+      const [content, available] = await save.evaluate(el => [el.scrollWidth, el.clientWidth]);
+      assert(content <= available);
       await p.getByRole("button", { name: /Operations DEF/ }).click();
       await p.getByRole("heading", { name: "Operations DEF", exact: true }).waitFor();
-      assert.equal(await p.getByText("Installed version saved.", { exact: true }).count(), 0);
+      assert.equal(await p.getByText("Installed version saved.", { exact: true }).isVisible(), false);
     });
     await test("refresh status failure recovers and fits mobile in both themes", async (f) => {
       const p = f.page;
@@ -756,7 +887,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await dialog.getByText("Rejected for test.").waitFor();
       await page.keyboard.press("Escape");
-      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      assert.equal(await dialog.count(), 0);
+      await page.getByText("Rejected for test.").waitFor({ state: "detached" });
       await openRow("Edit");
       assert.equal(await page.getByText("Rejected for test.").count(), 0);
       await page.keyboard.press("Escape");
@@ -784,7 +916,8 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await dialog.getByText("Rejected for test.").waitFor();
       await page.keyboard.press("Escape");
-      assert.equal(await page.getByText("Rejected for test.").count(), 0);
+      assert.equal(await dialog.count(), 0);
+      await page.getByText("Rejected for test.").waitFor({ state: "detached" });
       await openRow("Delete");
       assert(await dialog.getByRole("button", { name: "Cancel", exact: true }).evaluate(node => node === document.activeElement));
       assert.equal(await dialog.getByRole("button", { name: "Save", exact: true }).count(), 0);
@@ -849,7 +982,11 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
     });
     await test("user dialogs warn about sync keys that outlive the user", async ({ page, start }) => {
       await page.route("**/api/users", (route) => route.fulfill({ json: [{ id: 7, username: "second.admin", role: "admin", is_active: true, auth_provider: "local", has_local_password: true, last_login_at: null }] }));
-      await page.route("**/api/admin/sync-access", (route) => route.fulfill({ json: [{ modset_id: 1, modset_name: "Alpha", created_by_user_id: 7, can_enable: true, configuration: { name: "Community" } }] }));
+      // A slow check must not move the dialog buttons once the dialog is open.
+      await page.route("**/api/admin/sync-access", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.fulfill({ json: [{ modset_id: 1, modset_name: "Alpha", created_by_user_id: 7, can_enable: true, configuration: { name: "Community" } }] });
+      });
       await start("?view=admin&section=users");
       await page.waitForLoadState("networkidle");
       const openRow = async (action) => {
@@ -857,14 +994,21 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
         await page.locator(".users-table").getByRole("button", { name: action, exact: true }).click();
       };
       const dialog = page.getByRole("dialog");
+      const warning = dialog.getByText("second.admin issued the keys for: Community.", { exact: false });
+      const actionsTop = async () => (await dialog.locator(".dialog-actions").boundingBox()).y;
       await openRow("Delete");
-      await dialog.getByText("second.admin issued the keys for: Community.", { exact: false }).waitFor();
+      await dialog.waitFor();
+      assert.equal(await warning.count(), 1);
       await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
       await openRow("Edit");
-      assert.equal(await dialog.getByText("Sync keys keep working").count(), 0);
+      await dialog.waitFor();
+      assert.equal(await warning.count(), 1);
+      await page.waitForTimeout(250);
+      const before = await actionsTop();
       await dialog.getByRole("combobox", { name: /^Status for / }).click();
       await page.getByRole("option", { name: "Disabled", exact: true }).click();
-      await dialog.getByText("Sync keys keep working").waitFor();
+      assert.equal(await actionsTop(), before);
     });
     await test("audit filters search every entry and show names", async ({ page, start }) => {
       const asked = [];
@@ -981,6 +1125,192 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       await submit.click();
       await page.getByRole("status").filter({ hasText: "Password changed. Sign in with your new password." }).waitFor();
       assert.equal(await page.getByLabel("Username").evaluate((node) => node === document.activeElement), true);
+    });
+    for (const [section, path, action, record] of [
+      ["users", "users", "Create user", {username: "new.operator", role: "user", is_active: true, auth_provider: "local"}],
+      ["groups", "admin/groups", "Create group", {name: "New team", user_ids: [], modset_grants: []}],
+      ["discord", "discord-webhooks", "Add webhook", {name: "New alerts", masked_webhook_url: "example.invalid", modset_ids: [], is_active: true}],
+    ]) {
+      await test(`new ${section} entries are revealed by ID`, async ({page, start}) => {
+        const rows = Array.from({length: 25}, (_, id) => ({...record, id: id+1, name: "Existing", username: "existing"+id}));
+        await page.route("**/api/"+path, route => {
+          if (route.request().method() === "GET") return route.fulfill({ json: rows });
+          const created = {...record, id: 100};
+          rows.push(created);
+          return route.fulfill({ json: created });
+        });
+        await start("?view=admin&section="+section);
+        if (section !== "discord") await page.getByLabel("Search "+section).fill("existing");
+        await page.getByRole("button", {name: action, exact: true}).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByLabel(record.username ? "Username" : "Name", {exact:true}).fill(record.username || record.name);
+        if (section === "users") await dialog.getByLabel("Initial password", {exact:true}).fill("only-for-testing");
+        if (section === "discord") await dialog.getByLabel("Webhook URL", {exact:true}).fill("https://example.invalid/test");
+        await dialog.getByRole("button", {name: section === "discord" ? "Add" : "Create", exact:true}).click();
+        const row = page.locator("tr[data-confirmed]");
+        await row.waitFor();
+        assert((await row.innerText()).includes(record.username || record.name));
+        await page.waitForFunction(() => {
+          const box = document.querySelector("tr[data-confirmed]")?.getBoundingClientRect();
+          return box && box.top >= 0 && box.bottom <= innerHeight;
+        }, null, {timeout: 2500});
+      });
+    }
+    await test("the session check only shows up when it is slow", async ({ page, start }) => {
+      let answer;
+      const held = new Promise((resolve) => { answer = resolve; });
+      await page.route("**/api/auth/me", async (route) => { await held; await route.fallback(); });
+      const loading = start("?modset=1");
+      const card = page.locator(".auth-pending .auth-card");
+      await card.waitFor({ state: "attached" });
+      assert.equal(await card.evaluate((el) => getComputedStyle(el).opacity), "0");
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".auth-pending .auth-card")).opacity === "1");
+      answer();
+      await loading;
+    });
+    await test("content fades in after the navigation on the first load only", async ({ page, start }) => {
+      let answer;
+      const held = new Promise((resolve) => { answer = resolve; });
+      await page.route("**/api/mods?**", async (route) => { await held; await route.fallback(); });
+      const loading = start("?modset=1");
+      await page.locator('.app-shell[data-entry="pending"]').waitFor({ state: "attached" });
+      const opacity = (selector) => page.locator(selector).evaluate((el) => getComputedStyle(el).opacity);
+      assert.equal(await opacity(".app-navigation"), "1");
+      assert.equal(await opacity(".app-shell > .detail"), "0");
+      assert.equal(await opacity(".app-shell > .sidebar"), "0");
+      answer();
+      await loading;
+      await page.locator(".app-shell:not([data-entry])").waitFor();
+      await page.getByRole("button", { name: "Modsets", exact: true }).click();
+      assert.equal(await opacity(".app-shell > .detail"), "1");
+    });
+    await test("narrow pages stack actions at full width on one background", async ({ page, start }) => {
+      await page.setViewportSize({ width: 390, height: 900 });
+      const fills = async (button, container) => {
+        const [inner, outer] = [await button.boundingBox(), await container.boundingBox()];
+        assert(inner.width >= outer.width - 1, `${inner.width} of ${outer.width}`);
+      };
+      await start("?view=account");
+      const password = page.getByRole("button", { name: "Change password", exact: true });
+      await fills(password, password.locator(".."));
+      const background = (selector) => page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.equal(await background(".app-shell"), await background(".app-shell > .detail"));
+      await start("?view=admin&section=audit");
+      for (const name of ["Previous", "Next"]) await fills(page.getByRole("button", { name, exact: true }), page.locator(".list-pagination"));
+      await start("?modset=1&mod=ABC");
+      await fills(page.getByRole("button", { name: "Check updates", exact: true }), page.locator(".mod-version-actions"));
+    });
+    await test("a pasted modset is validated, then imported", async ({ page, start }) => {
+      const imports = [];
+      await page.route("**/api/modsets/import/validate", (route) => route.fulfill({ json: route.request().postDataJSON().mod_ids.map((modId) => ({
+        modId, status: modId === "MISSING" ? "not_found" : "ok", name: modId, latest_version: "1.0.0", versions: modId === "ALPHA" ? ["0.9.0"] : [], source: modId === "BRAVO" ? "database" : "workshop", dependencies: modId === "ALPHA" ? ["DEPEND"] : [],
+      })) }));
+      await page.route("**/api/modsets/import/name-available?*", (route) => route.fulfill({ json: { available: new URL(route.request().url()).searchParams.get("name") !== "Operations" } }));
+      await page.route("**/api/modsets/import", (route) => {
+        imports.push(route.request().postDataJSON());
+        return imports.length === 1 ? route.fulfill({ status: 409, json: { detail: "Modset name already exists" } })
+          : route.fulfill({ status: 201, json: { id: 1, name: "Operations" } });
+      });
+      for (const width of [1440, 390]) {
+        imports.length = 0;
+        await page.setViewportSize({ width, height: 900 });
+        await start("?view=modsets");
+        await page.getByRole("button", { name: "Import modset", exact: true }).click();
+        const dialog = page.getByRole("dialog");
+        const json = dialog.getByLabel("Modset JSON");
+        const nameField = dialog.getByLabel("Name", { exact: true });
+        const submit = dialog.getByRole("button", { name: "Import", exact: true });
+        const validate = dialog.getByRole("button", { name: "Validate", exact: true });
+        const back = dialog.getByRole("button", { name: "Back", exact: true });
+        const actionsTop = async () => (await dialog.locator(".dialog-actions").boundingBox()).y;
+        await page.waitForTimeout(250);
+        const top = await actionsTop();
+        await nameField.fill("Operations");
+        await json.fill(JSON.stringify([{ modId: "MISSING", name: "Gone", version: "1.0.0" }]));
+        await dialog.getByText("A modset with this name already exists.").waitFor();
+        assert(await validate.isDisabled(), "a taken name must block the next step");
+        assert.equal(await actionsTop(), top);
+        await nameField.fill("Imported");
+        await validate.click();
+        await dialog.getByText("Gone (MISSING): not found in the Workshop.").waitFor();
+        // Within the second step the footer stays where it is, whatever the result.
+        const stepTwoTop = await actionsTop();
+        await dialog.getByRole("button", { name: "Validate again", exact: true }).waitFor();
+        await back.click();
+        await json.fill(JSON.stringify([{ modId: "BRAVO" }, { modId: "alpha", version: "8.0.0" }]));
+        await validate.click();
+        const rows = dialog.getByRole("list", { name: "Checked mods" }).getByRole("listitem");
+        await dialog.getByText("2 mods ready: 1 with a version, 1 without.").waitFor();
+        await dialog.getByText("1 further dependency is tracked without a version.").waitFor();
+        await dialog.getByText("1 already in a modset, 2 new from the Workshop.").waitFor();
+        await dialog.getByText("1 warning, listed first. You can still import.").waitFor();
+        assert.match(await rows.first().innerText(), /ALPHA[\s\S]*Version 8\.0\.0[\s\S]*not listed[\s\S]*Workshop/);
+        assert.match(await rows.nth(1).innerText(), /BRAVO[\s\S]*No installed version[\s\S]*Database/);
+        assert.equal(await rows.count(), 3);
+        assert.equal(await actionsTop(), stepTwoTop);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await back.click();
+        assert.equal(await nameField.inputValue(), "Imported");
+        await validate.click();
+        await submit.click();
+        await dialog.getByRole("alert").filter({ hasText: "Modset name already exists" }).waitFor();
+        await submit.click();
+        await dialog.waitFor({ state: "detached" });
+        await page.getByText("Modset imported.", { exact: true }).waitFor();
+        assert.deepEqual(imports[1], { name: "Imported", mods: [{ modId: "BRAVO", version: null }, { modId: "ALPHA", version: "8.0.0" }] });
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+    });
+    await test("the accent color is chosen in the account settings and applies to light mode", async ({ page, start }) => {
+      const me = { id: 1, username: "admin", role: "admin", theme_preference: "light", accent_color: "green", active_modset_id: 1, auth_provider: "local", has_local_password: true };
+      await page.route("**/api/auth/me", (route) => route.fulfill({ json: me }));
+      await page.route("**/api/auth/accent", (route) => {
+        me.accent_color = route.request().postDataJSON().accent_color;
+        return route.fulfill({ json: me });
+      });
+      await start("?view=account");
+      const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--md-sys-color-primary").trim());
+      assert(await page.getByRole("radio", { name: "Green" }).isChecked());
+      assert.equal(await primary(), "#2f6f5f");
+      await page.getByText("Blue", { exact: true }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.accent === "blue");
+      assert.equal(await primary(), "#2f5fd0");
+      me.theme_preference = "dark";
+      await start("?view=account");
+      await page.getByRole("heading", { name: "Session", exact: true }).waitFor();
+      assert.equal(await primary(), "#ffce3a");
+      assert.equal(await page.getByRole("group", { name: "Accent color" }).count(), 0, "dark mode offers no accent choice");
+    });
+    await test("the header switch changes the theme at once and returns when saving fails", async ({ page, start }) => {
+      const saved = [];
+      let fail = false;
+      await page.route("**/api/auth/theme", (route) => {
+        saved.push(route.request().postDataJSON().theme_preference);
+        return fail ? route.fulfill({ status: 500, json: { detail: "Could not save the theme." } }) : route.fulfill({ json: {} });
+      });
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        saved.length = 0;
+        fail = false;
+        await start();
+        const toggle = page.getByRole("switch", { name: "Dark mode" });
+        const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+        assert.equal(await toggle.getAttribute("aria-checked"), "true");
+        await toggle.click();
+        await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+        assert.equal(await toggle.getAttribute("aria-checked"), "false");
+        await toggle.press("Space");
+        await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+        await page.waitForFunction(() => !document.documentElement.classList.contains("theme-changing"));
+        assert.deepEqual(saved, ["light", "dark"]);
+        fail = true;
+        await toggle.click();
+        await page.getByText("Could not save the theme.").first().waitFor();
+        assert.equal(await theme(), "dark");
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      await page.locator(".account-menu summary").click();
+      assert.equal(await page.locator(".account-menu").getByRole("button", { name: /(Light|Dark) mode/ }).count(), 0);
     });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
@@ -1210,6 +1540,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
         .waitFor();
       assert.equal(new URL(p.url()).searchParams.get("modset"), "2");
       assert.equal(new URL(p.url()).searchParams.get("mod"), "NEW");
+      await p.locator("[data-mod-added] .mod-row.active").waitFor();
       await p.getByRole("button", { name: "Remove mod", exact: true }).click();
       await p
         .getByRole("dialog")

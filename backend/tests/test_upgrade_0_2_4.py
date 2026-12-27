@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, inspect, text
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session, defer, sessionmaker
 
 from app import main as app_main
 from app.migrations import _migrate_groups, migrate_schema
@@ -71,7 +71,8 @@ class Upgrade024Mixin:
         self.load_legacy()
         before = self.snapshot()
         with Session(self.engine) as db:
-            token = create_session_token(db.get(User, 1))
+            # The old release knows no accent color; the column only exists after the upgrade.
+            token = create_session_token(db.get(User, 1, options=[defer(User.accent_color)]))
         for _ in range(2):
             migrate_schema(self.engine)
             with patch.object(app_main, 'engine', self.engine), \
