@@ -948,7 +948,11 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
     });
     await test("user dialogs warn about sync keys that outlive the user", async ({ page, start }) => {
       await page.route("**/api/users", (route) => route.fulfill({ json: [{ id: 7, username: "second.admin", role: "admin", is_active: true, auth_provider: "local", has_local_password: true, last_login_at: null }] }));
-      await page.route("**/api/admin/sync-access", (route) => route.fulfill({ json: [{ modset_id: 1, modset_name: "Alpha", created_by_user_id: 7, can_enable: true, configuration: { name: "Community" } }] }));
+      // A slow check must not move the dialog buttons once the dialog is open.
+      await page.route("**/api/admin/sync-access", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.fulfill({ json: [{ modset_id: 1, modset_name: "Alpha", created_by_user_id: 7, can_enable: true, configuration: { name: "Community" } }] });
+      });
       await start("?view=admin&section=users");
       await page.waitForLoadState("networkidle");
       const openRow = async (action) => {
@@ -956,14 +960,21 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
         await page.locator(".users-table").getByRole("button", { name: action, exact: true }).click();
       };
       const dialog = page.getByRole("dialog");
+      const warning = dialog.getByText("second.admin issued the keys for: Community.", { exact: false });
+      const actionsTop = async () => (await dialog.locator(".dialog-actions").boundingBox()).y;
       await openRow("Delete");
-      await dialog.getByText("second.admin issued the keys for: Community.", { exact: false }).waitFor();
+      await dialog.waitFor();
+      assert.equal(await warning.count(), 1);
       await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
       await openRow("Edit");
-      assert.equal(await dialog.getByText("Sync keys keep working").count(), 0);
+      await dialog.waitFor();
+      assert.equal(await warning.count(), 1);
+      await page.waitForTimeout(250);
+      const before = await actionsTop();
       await dialog.getByRole("combobox", { name: /^Status for / }).click();
       await page.getByRole("option", { name: "Disabled", exact: true }).click();
-      await dialog.getByText("Sync keys keep working").waitFor();
+      assert.equal(await actionsTop(), before);
     });
     await test("audit filters search every entry and show names", async ({ page, start }) => {
       const asked = [];
@@ -1111,6 +1122,18 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
         }, null, {timeout: 2500});
       });
     }
+    await test("the session check only shows up when it is slow", async ({ page, start }) => {
+      let answer;
+      const held = new Promise((resolve) => { answer = resolve; });
+      await page.route("**/api/auth/me", async (route) => { await held; await route.fallback(); });
+      const loading = start("?modset=1");
+      const card = page.locator(".auth-pending .auth-card");
+      await card.waitFor({ state: "attached" });
+      assert.equal(await card.evaluate((el) => getComputedStyle(el).opacity), "0");
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".auth-pending .auth-card")).opacity === "1");
+      answer();
+      await loading;
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],

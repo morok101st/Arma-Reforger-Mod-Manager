@@ -149,7 +149,7 @@ export function App() {
   }, [mobileSidebarOpen]);
 
   if (!auth.authChecked) {
-    return <AuthFrame title="Checking session" subtitle="Please wait." />;
+    return <AuthFrame pending title="Checking session" subtitle="Please wait." />;
   }
 
   if (!auth.authUser) {

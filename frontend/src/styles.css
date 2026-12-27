@@ -3120,6 +3120,11 @@ summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-
 .sync-wizard-summary dt { color: var(--md-sys-color-on-surface-variant); }
 .sync-wizard-summary dd { margin: 0; overflow-wrap: anywhere; }
 
+/* Pages fade in. The session check stays blank unless it is slow enough to be worth naming. */
+.auth-shell:not(.auth-pending), .app-shell { animation: page-reveal 180ms ease-out; }
+.auth-pending .auth-card { animation: page-reveal 180ms ease-out 400ms backwards; }
+.auth-pending .brand-logo * { animation: none; }
+@keyframes page-reveal { from { opacity: 0; } }
 .brand-logo { flex: 0 0 auto; }
 .brand-logo-mask { mask-type: alpha; }
 .brand-logo-sheen { opacity: 0; pointer-events: none; }
