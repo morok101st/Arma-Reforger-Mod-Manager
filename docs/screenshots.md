@@ -1,6 +1,6 @@
 # Interface gallery
 
-All captures use **fictional demonstration data** and show the current development build. Build versions, account names and server details are illustrative. The capture script uses a read-only mocked API fixture.
+All captures use **fictional demonstration data** and show the **1.2.0** interface. Build versions, account names and server details are illustrative. The capture script uses a read-only mocked API fixture.
 
 ## Workspace
 

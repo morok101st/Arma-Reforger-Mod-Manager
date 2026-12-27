@@ -1,6 +1,6 @@
 # User guide
 
-This guide describes the current development build. Since the [1.1.4 release](releases/1.1.4.md) it adds modset import, the light/dark switch in the header and the accent color for light mode. Screenshots use fictional [demonstration data](screenshots.md).
+This guide describes the **1.2.0** interface. See the [release notes](releases/1.2.0.md). Screenshots use fictional [demonstration data](screenshots.md).
 
 ## ARMM version and release updates
 

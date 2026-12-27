@@ -1,6 +1,6 @@
 # API and automation
 
-This page describes the current development build. The authenticated OpenAPI schema at `/api/openapi.json` is the exhaustive route and payload reference for the deployed build.
+This page describes **1.2.0**. The authenticated OpenAPI schema at `/api/openapi.json` is the exhaustive route and payload reference for the deployed build.
 
 ## Authentication and permissions
 
