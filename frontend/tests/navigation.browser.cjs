@@ -1281,6 +1281,37 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert.equal(await primary(), "#ffce3a");
       assert.equal(await page.getByRole("group", { name: "Accent color" }).count(), 0, "dark mode offers no accent choice");
     });
+    await test("the header switch changes the theme at once and returns when saving fails", async ({ page, start }) => {
+      const saved = [];
+      let fail = false;
+      await page.route("**/api/auth/theme", (route) => {
+        saved.push(route.request().postDataJSON().theme_preference);
+        return fail ? route.fulfill({ status: 500, json: { detail: "Could not save the theme." } }) : route.fulfill({ json: {} });
+      });
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        saved.length = 0;
+        fail = false;
+        await start();
+        const toggle = page.getByRole("switch", { name: "Dark mode" });
+        const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+        assert.equal(await toggle.getAttribute("aria-checked"), "true");
+        await toggle.click();
+        await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+        assert.equal(await toggle.getAttribute("aria-checked"), "false");
+        await toggle.press("Space");
+        await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+        await page.waitForFunction(() => !document.documentElement.classList.contains("theme-changing"));
+        assert.deepEqual(saved, ["light", "dark"]);
+        fail = true;
+        await toggle.click();
+        await page.getByText("Could not save the theme.").first().waitFor();
+        assert.equal(await theme(), "dark");
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      await page.locator(".account-menu summary").click();
+      assert.equal(await page.locator(".account-menu").getByRole("button", { name: /(Light|Dark) mode/ }).count(), 0);
+    });
     await test("creation dialogs focus the first text field", async ({ page, start }) => {
       for (const [route, action, field] of [
         ["?view=modsets", "Create modset", "Name"],
