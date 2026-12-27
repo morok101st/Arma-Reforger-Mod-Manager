@@ -2,5 +2,6 @@ docker-compose.yml
 .env
 DESIGN.md
 PRODUCT.md
+skills-lock.json
 
 /.local/

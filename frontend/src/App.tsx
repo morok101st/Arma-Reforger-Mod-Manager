@@ -1,4 +1,6 @@
 import React from "react";
+import { useRowFeedback } from "./hooks/useRowFeedback";
+import { filterMods } from "./lib/utils";
 import { Download, Home, Layers3, LogOut, Menu, Moon, Plus, RefreshCw, Shield, Sun, User } from "lucide-react";
 
 import { AddModDialog } from "./components/AddModDialog";
@@ -9,7 +11,7 @@ import { LoginForm } from "./components/LoginForm";
 import { ModDetail } from "./components/ModDetail";
 import { ModSelectionConnector } from "./components/ModSelectionConnector";
 import { ModsetManagement } from "./components/ModsetManagement";
-import { CustomSelect, focusableElements } from "./components/common";
+import { DialogPresence, CustomSelect, focusableElements } from "./components/common";
 import { ResourceStatus } from "./components/ResourceStatus";
 import { ReleaseInfo } from "./components/ReleaseInfo";
 import { ReviewUpdatesDialog, versionUpdateCandidates } from "./components/ReviewUpdatesDialog";
@@ -38,6 +40,7 @@ export function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
   const [filterCue, setFilterCue] = React.useState(0);
   const [reviewModsetId, setReviewModsetId] = React.useState<number | null>(null);
+  const addedMod = useRowFeedback();
   const [updateNotice, setUpdateNotice] = React.useState<{ modsetId: number; count: number } | null>(null);
   const updateCandidates = React.useMemo(() => versionUpdateCandidates(mods.mods), [mods.mods]);
   const { clearExportNotice } = actions;
@@ -145,8 +148,18 @@ export function App() {
     return () => document.body.classList.remove("drawer-open");
   }, [mobileSidebarOpen]);
 
+  // Only the first load after a reload or sign-in fades the content in; later navigation stays instant.
+  const contentSettled = Boolean(modsets.loadState.error) || (modsetsReady && (!activeModset || modsReady || Boolean(mods.loadStates.mods.error)));
+  const [contentEntered, setContentEntered] = React.useState(false);
+  React.useEffect(() => {
+    if (!auth.authUser) { setContentEntered(false); return; }
+    if (!contentSettled || contentEntered) return;
+    const timer = window.setTimeout(() => setContentEntered(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [auth.authUser, contentSettled, contentEntered]);
+
   if (!auth.authChecked) {
-    return <AuthFrame title="Checking session" subtitle="Please wait." />;
+    return <AuthFrame pending title="Checking session" subtitle="Please wait." />;
   }
 
   if (!auth.authUser) {
@@ -169,7 +182,9 @@ export function App() {
   const releaseInfo = <ReleaseInfo key={`${authUser.id}:${authUser.role}`} api={auth.api} />;
 
   return (
-    <main className={`app-shell redesigned-shell ${view.showModsetAdmin || view.showUserAdmin || !modsetsReady || !activeModset ? "management-shell" : ""} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""}`}>
+    <main data-entry={contentEntered ? undefined : contentSettled ? "reveal" : "pending"}
+      data-mod-added={addedMod.notice?.id === `${activeModset?.id}:${mods.selected?.id}` || undefined}
+      className={`app-shell redesigned-shell ${view.showModsetAdmin || view.showUserAdmin || !modsetsReady || !activeModset ? "management-shell" : ""} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""}`}>
       <a className="skip-link" href="#workspace-content" onClick={() => detailRef.current?.focus()}>Skip to content</a>
       <header className="app-navigation">
         <a className="navigation-brand" href="/" onClick={event => { event.preventDefault(); handleShowDashboard(); }}><BrandLogo /><strong>ARMM</strong></a>
@@ -218,16 +233,22 @@ export function App() {
         onClose={closeSidebar}
       />}
 
-      {view.showAddModDialog && (
+      <DialogPresence>{view.showAddModDialog && (
         <AddModDialog
           modsetsLoad={modsets.loadState}
           loading={actions.loading}
           modsets={modsets.modsets.filter(modset => modset.can_edit)}
           activeModsetId={modsets.activeModsetId}
           onClose={view.closeAddModDialog}
-          onSubmit={actions.addMod}
+          onSubmit={async (id, modsetId) => {
+            const created = await actions.addMod(id, modsetId);
+            if (!created) return;
+            if (!filterMods([created], mods.searchQuery, "all").length) mods.setSearchQuery("");
+            if (mods.statusFilter !== "all" && mods.statusFilter !== created.status) mods.setStatusFilter("all");
+            addedMod.reveal(`${modsetId}:${created.id}`);
+          }}
         />
-      )}
+      )}</DialogPresence>
 
       <section className="detail" id="workspace-content" tabIndex={-1} aria-label="Workspace content" ref={detailRef}>
         {!view.showModsetAdmin && !view.showUserAdmin && <header className={`workspace-toolbar${!view.showDashboard && mods.selected ? " workspace-toolbar-mod-detail" : ""}`}>
@@ -238,16 +259,18 @@ export function App() {
               onChange={id => { if (id) { handleActivateModset(id); } }} disabled={actions.loading || !modsetsReady || !modsets.modsets.length} ariaLabel="Active modset" /></label>
           </div>
           <div className="workspace-actions">
-            {view.showDashboard && canEdit && activeModset && updateCandidates.length > 0 &&
-              <button className="secondary-button compact review-updates-button" type="button" disabled={actions.loading}
-                onClick={() => { setUpdateNotice(null); setReviewModsetId(activeModset.id); }}>
-                <RefreshCw size={16} /> Review updates
-              </button>}
+            <button className="secondary-button compact review-updates-button" type="button"
+              disabled={!canEdit || actions.loading || !updateCandidates.length}
+              title={activeModset && !activeModset.can_edit ? "You need write access to update mods."
+                : canEdit && !updateCandidates.length ? "No updates available for this modset." : undefined}
+              onClick={() => { if (activeModset) { setUpdateNotice(null); setReviewModsetId(activeModset.id); } }}>
+              <RefreshCw size={16} /> Review updates
+            </button>
             <button className="secondary-button compact" type="button" disabled={!modsetsReady || !modsReady || !activeModset || actions.loading} onClick={() => activeModset && actions.exportModset(activeModset.id, activeModset.name).catch(() => null)}><Download size={16} /> Export modset</button>
             <button className="primary-button compact" type="button" disabled={!canEdit || actions.loading} title={activeModset && !activeModset.can_edit ? "You need write access to add mods." : undefined} onClick={handleShowAddMod}><Plus size={16} /> Add mod</button>
           </div>
         </header>}
-        {view.showDashboard && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
+        <DialogPresence>{canEdit && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
           modsetName={activeModset.name}
           parentName={activeModset.parent_modset_name}
           inheritedCount={mods.mods.filter(mod => mod.status === "UPDATE_AVAILABLE" && mod.parent_modset_id).length}
@@ -263,8 +286,8 @@ export function App() {
             }
             return result;
           }}
-        />}
-        {view.showDashboard && updateNotice && updateNotice.modsetId === activeModset?.id &&
+        />}</DialogPresence>
+        {updateNotice && updateNotice.modsetId === activeModset?.id &&
           <p className="muted" role="status">{updateNotice.count === 1 ? "1 mod updated." : `${updateNotice.count} mods updated.`}</p>}
         {actions.exportNotice && !view.showUserAdmin && <p className="muted" role="status">{actions.exportNotice}</p>}
         {actions.error && !view.showModsetAdmin && !view.showUserAdmin && <p className="error-box" role="alert">{actions.error}</p>}

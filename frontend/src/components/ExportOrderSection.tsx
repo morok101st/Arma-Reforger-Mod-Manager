@@ -1,8 +1,10 @@
+import { DisclosurePanel } from "./common";
 import React from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronsDown, ChevronsUp, GitFork, GripVertical, RotateCcw, TriangleAlert } from "lucide-react";
 
 import type { Mod } from "../types";
 import { compareExportOrder } from "../lib/utils";
+import { useRevealDashboardSection } from "../hooks/useRevealDashboardSection";
 
 export function ExportOrderSection({
   activeModsetName,
@@ -24,6 +26,7 @@ export function ExportOrderSection({
   const [search, setSearch] = React.useState("");
   const highlightTimerRef = React.useRef<number | null>(null);
   const contentId = React.useId();
+  const contentRef = useRevealDashboardSection(isExpanded);
   const tableRef = React.useRef<HTMLDivElement>(null);
   const pendingMove = React.useRef<{
     modsetName: string;
@@ -215,8 +218,8 @@ export function ExportOrderSection({
         </div>
       </div>
 
-      {isExpanded && (
-        <div className="export-order-content" id={contentId}>
+      <DisclosurePanel ref={contentRef} className="dashboard-disclosure" id={contentId} expanded={isExpanded}>
+        <div className="export-order-content">
           <p className="muted export-order-hint">{followsParent ? "Only local mods can be moved. " : ""}Changes save automatically.</p>
           {saveError && (
             <div className="status-band update_available" role="alert">
@@ -343,7 +346,7 @@ export function ExportOrderSection({
             <p className="muted">No mods with an installed version are included in the export for this modset.</p>
           )}
         </div>
-      )}
+      </DisclosurePanel>
     </section>
   );
 }

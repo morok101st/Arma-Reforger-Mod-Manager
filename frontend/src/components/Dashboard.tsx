@@ -1,11 +1,12 @@
 import React from "react";
 import type { LoadState } from "../hooks/useLoadState";
+import { useRevealDashboardSection } from "../hooks/useRevealDashboardSection";
 import { ResourceStatus } from "./ResourceStatus";
 import { Activity, ArrowRight, ChevronDown, Plus } from "lucide-react";
 
 import { formatDate, formatScheduleTime, getDashboardStats, modsetActivitySummary, UNKNOWN_VALUE } from "../lib/utils";
 import type { Mod, ModsetActivity, ModStatusFilter, SchedulerStatus } from "../types";
-import { Info, StatusIcon } from "./common";
+import { DisclosurePanel, Info, StatusIcon } from "./common";
 import { ExportOrderSection } from "./ExportOrderSection";
 import { getModsetSize } from "../lib/modsetSize";
 
@@ -55,8 +56,18 @@ export function Dashboard({
   const [showAllAttention, setShowAllAttention] = React.useState(false);
   const attentionListId = React.useId();
   const attentionPreviewSize = 6;
-  const attentionMods = showAllAttention ? stats.attentionMods : stats.attentionMods.slice(0, attentionPreviewSize);
+  const renderAttentionMod = (mod: Mod) => (
+    <button key={mod.id} onClick={() => openMod(mod.id)} type="button">
+      <StatusIcon status={mod.status} />
+      <span>
+        <strong>{mod.name ?? mod.id}</strong>
+        <small>{mod.current_version ?? "No installed version"} / {mod.latest_version ?? UNKNOWN_VALUE}</small>
+      </span>
+      <ArrowRight size={16} className="dashboard-row-arrow" aria-hidden="true" />
+    </button>
+  );
   const activityContentId = React.useId();
+  const activityRef = useRevealDashboardSection(isActivityExpanded);
   const sizeHintId = React.useId();
   const [showSizeHint, setShowSizeHint] = React.useState(false);
   React.useEffect(() => {
@@ -77,7 +88,7 @@ export function Dashboard({
           <span>Estimated size</span>
           <strong>{modsetSize.value}</strong>
           {modsetSize.detail && <small>{modsetSize.detail.trim()}</small>}
-          <p id={sizeHintId} role="tooltip" className="modset-size-tooltip" hidden={!showSizeHint}>
+          <p id={sizeHintId} role="tooltip" className="modset-size-tooltip" aria-hidden={!showSizeHint}>
             Workshop metadata for mods with an installed version; actual disk usage may differ.
           </p>
         </div>
@@ -141,16 +152,12 @@ export function Dashboard({
           </div>
           {stats.attentionMods.length > 0 ? (
             <div className="compact-list" id={attentionListId}>
-              {attentionMods.map((mod) => (
-                <button key={mod.id} onClick={() => openMod(mod.id)} type="button">
-                  <StatusIcon status={mod.status} />
-                  <span>
-                    <strong>{mod.name ?? mod.id}</strong>
-                    <small>{mod.current_version ?? "No installed version"} / {mod.latest_version ?? UNKNOWN_VALUE}</small>
-                  </span>
-                  <ArrowRight size={16} className="dashboard-row-arrow" aria-hidden="true" />
-                </button>
-              ))}
+              {stats.attentionMods.slice(0, attentionPreviewSize).map(renderAttentionMod)}
+              {stats.attentionMods.length > attentionPreviewSize && (
+                <DisclosurePanel className="dashboard-disclosure attention-extra" expanded={showAllAttention}>
+                  {stats.attentionMods.slice(attentionPreviewSize).map(renderAttentionMod)}
+                </DisclosurePanel>
+              )}
             </div>
           ) : (
             <p className="muted">No updates or missing latest versions to review.</p>
@@ -202,8 +209,7 @@ export function Dashboard({
             {isActivityExpanded ? "Collapse" : "Expand"}
           </button>
         </div>
-        {isActivityExpanded && (
-          <div id={activityContentId}>
+        <DisclosurePanel ref={activityRef} className="dashboard-disclosure" id={activityContentId} expanded={isActivityExpanded}>
             <ResourceStatus state={activityLoad} label="modset changes" />
             {activityLoad.loaded && !activityLoad.error && <>
             {modsetActivity.length > 0 ? (
@@ -244,8 +250,7 @@ export function Dashboard({
               </div>
             </div>
             </>}
-          </div>
-        )}
+        </DisclosurePanel>
       </section>
     </>
   );

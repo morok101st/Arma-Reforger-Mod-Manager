@@ -1,8 +1,9 @@
+import { useRowFeedback } from "../hooks/useRowFeedback";
 import React from "react";
 import { CheckCircle2, Download, Pencil, Plus, Trash2, Ban, KeyRound, Play } from "lucide-react";
 import type { createApiClient, SyncAccessOverview } from "../lib/api";
 import type { Modset } from "../types";
-import { Dialog, RowActions } from "./common";
+import { DialogPresence, Dialog, RowActions } from "./common";
 import { formatDate } from "../lib/utils";
 import { useAsyncAction } from "../hooks/useAsyncAction";
 import { SyncAccessWizard } from "./SyncAccessWizard";
@@ -15,6 +16,7 @@ const accessActions = {
 } as const;
 
 export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}) {
+  const { reveal, rowProps } = useRowFeedback();
   const [rows, setRows] = React.useState<SyncAccessOverview[]>([]);
   const [modsets, setModsets] = React.useState<Modset[]>([]);
   const [loaded, setLoaded] = React.useState(false);
@@ -82,7 +84,7 @@ export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}
     {loaded && <>
       {rows.length === 0 ? <div className="modsets-empty"><h4>No sync access configured</h4><p className="muted">Use Create sync access to choose a modset, enter connection details and create an import file.</p>{!modsets.length && <p className="muted">Create a modset first.</p>}</div> : <table className="modsets-table sync-access-table" aria-label="Sync access overview">
         <thead><tr><th scope="col">Access</th><th scope="col">Connection</th><th scope="col">Usage</th><th scope="col">Actions</th></tr></thead>
-        <tbody>{rows.map(row=><tr key={row.modset_id}>
+        <tbody>{rows.map(row=><tr key={row.modset_id} {...rowProps(row.modset_id)}>
           <td className="modset-name-cell">
             <div className="modset-row-header">
               <strong>{row.configuration?.name ?? row.modset_name}</strong>
@@ -107,8 +109,8 @@ export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}
       </table>}
       {rows.length > 0 && !eligible.length && <p className="muted">Every modset already has an access. Use the actions menu to manage an existing access.</p>}
     </>}
-    {wizard && <SyncAccessWizard api={api} entry={wizard.entry} modsets={wizard.entry ? modsets : eligible} onClose={()=>setWizard(null)} onSaved={()=>{setWizard(null);setAttempt(value=>value+1);setMessage("Sync access saved. Download its configuration from the row.");}} />}
-    {deleteTarget && <Dialog title="Delete sync access" onClose={closeDialogs}>
+    <DialogPresence>{wizard && <SyncAccessWizard api={api} entry={wizard.entry} modsets={wizard.entry ? modsets : eligible} onClose={()=>setWizard(null)} onSaved={id=>{if (!wizard.entry) reveal(id);setWizard(null);setAttempt(value=>value+1);setMessage("Sync access saved. Download its configuration from the row.");}} />}</DialogPresence>
+    <DialogPresence>{deleteTarget && <Dialog title="Delete sync access" onClose={closeDialogs}>
       <div className="dialog-form">
         <p>Permanently delete <strong>{deleteTarget.configuration?.name ?? deleteTarget.modset_name}</strong>?</p>
         <p className="muted">The key and saved connection settings will be removed. Existing app configurations will stop working. The modset <strong>{deleteTarget.modset_name}</strong> and its mods will be kept.</p>
@@ -122,8 +124,8 @@ export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}
           }).catch(()=>null)}>Delete permanently</button>
         </div>
       </div>
-    </Dialog>}
-    {accessTarget && <Dialog title={accessTarget.kind === "renew" ? "Renew sync key" : `${accessActions[accessTarget.kind].label} sync access`} onClose={closeDialogs}>
+    </Dialog>}</DialogPresence>
+    <DialogPresence>{accessTarget && <Dialog title={accessTarget.kind === "renew" ? "Renew sync key" : `${accessActions[accessTarget.kind].label} sync access`} onClose={closeDialogs}>
       <div className="dialog-form">
         <p><strong>{accessTarget.row.configuration?.name ?? accessTarget.row.modset_name}</strong></p>
         <p className="muted">{accessTarget.kind === "enable"
@@ -139,6 +141,6 @@ export function SyncAccessAdmin({api}: {api: ReturnType<typeof createApiClient>}
           </button>
         </div>
       </div>
-    </Dialog>}
+    </Dialog>}</DialogPresence>
   </section>;
 }

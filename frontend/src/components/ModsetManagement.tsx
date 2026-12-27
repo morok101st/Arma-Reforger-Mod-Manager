@@ -1,3 +1,4 @@
+import { useRowFeedback } from "../hooks/useRowFeedback";
 import type { LoadState } from "../hooks/useLoadState";
 import { ResourceStatus } from "./ResourceStatus";
 import type { GroupPermission } from "../types";
@@ -6,8 +7,9 @@ import { Copy, Download, Layers3, Pencil, Plus, Trash2, TriangleAlert } from "lu
 
 import type { GroupSummary, Modset } from "../types";
 import type { createApiClient } from "../lib/api";
+import { ParentOrderFields } from "./ParentOrderFields";
 import { ModsetEditDialog } from "./ModsetEditDialog";
-import { CustomSelect, Dialog, ParentAccessNotice, RowActions } from "./common";
+import { DialogPresence, CustomSelect, Dialog, RowActions } from "./common";
 
 export function ModsetManagement({
   loadState,
@@ -35,15 +37,23 @@ export function ModsetManagement({
   activeModsetId: number | null;
   loading: boolean;
   error: string | null;
-  createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<void>;
+  createModset: (name: string, parentModsetId?: number | null, orderMode?: "parent" | "independent") => Promise<Modset>;
   updateModset: (modsetId: number, name: string, permissions?: GroupPermission[], parentModsetId?: number | null, confirmParentConflicts?: boolean, orderMode?: "parent" | "independent", confirmOrderChange?: boolean) => Promise<void>;
-  duplicateModset: (modsetId: number) => Promise<void>;
+  duplicateModset: (modsetId: number) => Promise<Modset>;
   deleteModset: (modsetId: number) => Promise<void>;
   activateModset: (modsetId: number) => Promise<void>;
   exportModset: (modsetId: number, modsetName: string) => Promise<void>;
 }) {
   const createNameRef = React.useRef<HTMLInputElement>(null);
   const [search, setSearch] = React.useState("");
+  const { notice, reveal, rowProps } = useRowFeedback();
+
+  async function handleDuplicate(id: number) {
+    const copy = await duplicateModset(id);
+    if (!matches(copy)) setSearch("");
+    reveal(copy.id, "Modset duplicated.");
+  }
+
   const [createError, setCreateError] = React.useState<string | null>(null);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [newName, setNewName] = React.useState("");
@@ -61,7 +71,12 @@ export function ModsetManagement({
     const name = newName.trim();
     if (!name) return;
     setCreateError(null);
-    try { await createModset(name, parentId ? Number(parentId) : null, orderMode); closeCreateDialog(); }
+    try {
+      const created = await createModset(name, parentId ? Number(parentId) : null, orderMode);
+      closeCreateDialog();
+      if (!matches(created)) setSearch("");
+      reveal(created.id, "Modset created.");
+    }
     catch (error) { setCreateError(error instanceof Error ? error.message : "Could not create modset. Try again."); }
   }
 
@@ -104,11 +119,13 @@ export function ModsetManagement({
       {loadState.loaded && !loadState.error && <>
       <div className="modsets-filters modsets-directory-filters">
         <label>Search modsets<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Name or owner" /></label>
-        <span className="muted" role="status">{visibleModsets.length} of {modsets.length} modsets</span>
+        <span className="muted" role="status">{notice?.message ?? `${visibleModsets.length} of ${modsets.length} modsets`}</span>
       </div>
       {modsets.length === 0 ? <div className="modsets-empty"><Layers3 size={28} /><h2 className="section-title">No accessible modsets</h2><p className="muted">Create a modset or ask its owner for group access.</p></div> : <table className="modsets-table modsets-directory" aria-label="Modsets">
         <thead><tr><th scope="col">Modset</th><th scope="col">Owner</th><th scope="col">Access</th><th scope="col">Mods</th><th scope="col">Actions</th></tr></thead>
-        <tbody>{visibleModsets.map(modset => <tr key={modset.id} className={modset.id === activeModsetId ? "current" : undefined}>
+        <tbody>{visibleModsets.map(modset => <tr key={modset.id}
+          {...rowProps(modset.id)}
+          className={modset.id === activeModsetId ? "current" : undefined}>
           <td className="modset-name-cell"><div className="modset-row-header"><button className="modset-open" type="button" disabled={loading} onClick={() => activateModset(modset.id).catch(() => null)} aria-label={`Open modset ${modset.name}`}>{modset.name}</button>
             <div className="modset-badges">
               {modset.id === activeModsetId && <span className="resource-status-badge active">Active</span>}
@@ -129,7 +146,7 @@ export function ModsetManagement({
           <td><RowActions label={`More actions for ${modset.name}`}>
               <button type="button" disabled={loading || !modset.can_edit} title={modset.can_edit ? undefined : "You need write access to edit this modset."} onClick={() => openEditDialog(modset)}><Pencil size={16} /> Edit</button>
                 <button type="button" disabled={loading} onClick={() => exportModset(modset.id, modset.name).catch(() => null)}><Download size={16} /> Export</button>
-                <button type="button" disabled={loading} onClick={() => duplicateModset(modset.id).catch(() => null)}><Copy size={16} /> Duplicate</button>
+                <button type="button" disabled={loading} onClick={() => handleDuplicate(modset.id).catch(() => null)}><Copy size={16} /> Duplicate</button>
                 <button className="modset-delete-action" type="button" disabled={loading || !modset.can_delete || Boolean(modset.child_modsets_count) || modsets.length <= 1} title={!modset.can_delete ? "Only the owner or an administrator can delete this modset." : modset.child_modsets_count ? "Detach child modsets before deleting their parent." : modsets.length <= 1 ? "The last modset cannot be deleted." : undefined} onClick={() => { setDeleteError(null); setDeleteModsetId(modset.id); }}><Trash2 size={16} /> Delete</button>
             </RowActions></td>
         </tr>)}</tbody>
@@ -137,7 +154,7 @@ export function ModsetManagement({
       {modsets.length > 0 && visibleModsets.length === 0 && <div className="modsets-empty"><h2 className="section-title">No matching modsets</h2><p className="muted">Try a different name or owner.</p><button className="secondary-button compact" type="button" onClick={() => setSearch("")}>Clear search</button></div>}
 
       </>}
-      {showCreateDialog && (
+      <DialogPresence>{showCreateDialog && (
         <Dialog title="Create modset" initialFocusRef={createNameRef} onClose={closeCreateDialog}>
           <form className="dialog-form parent-modset-form" onSubmit={handleCreate}>
             <ResourceStatus state={loadState} label="modsets" />
@@ -146,10 +163,8 @@ export function ModsetManagement({
               <input ref={createNameRef} maxLength={120} disabled={loading} value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Server A" />
             </label>
             <label>Parent modset<CustomSelect value={parentId} onChange={setParentId} disabled={loading} ariaLabel="Parent modset" options={[{value:"", label:"None — independent modset"}, ...modsets.filter(set => !set.parent_modset_id).map(set => ({value:String(set.id), label:set.name}))]} /></label>
-            {parentId && <label>Export order<CustomSelect<"parent" | "independent"> value={orderMode} onChange={setOrderMode} disabled={loading} ariaLabel="Export order mode" options={[{value:"parent",label:"Follow parent order"},{value:"independent",label:"Independent order"}]} /></label>}
-            {parentId
-              ? <ParentAccessNotice parentName={modsets.find(set => String(set.id) === parentId)?.name} />
-              : <p className="muted">Inherit mods and binding versions from one parent modset.</p>}
+            <ParentOrderFields linked={Boolean(parentId)}
+              mode={orderMode} onChange={setOrderMode} disabled={loading} />
             {createError && <p className="error-box" role="alert">{createError}</p>}
             <div className="dialog-actions">
               <button className="secondary-button compact" onClick={closeCreateDialog} type="button">
@@ -161,12 +176,15 @@ export function ModsetManagement({
             </div>
           </form>
         </Dialog>
-      )}
+      )}</DialogPresence>
 
-      {editModset && <ModsetEditDialog key={editModset.id} modset={editModset} modsets={modsets} groups={groups} groupsLoad={groupsLoad} modsetsLoad={loadState} api={api}
-        updateModset={updateModset} onClose={closeEditDialog} onSaved={onAccessChanged} />}
+      <DialogPresence>{editModset && <ModsetEditDialog key={editModset.id} modset={editModset} modsets={modsets} groups={groups} groupsLoad={groupsLoad} modsetsLoad={loadState} api={api}
+        updateModset={updateModset} onClose={closeEditDialog} onSaved={async () => {
+          await onAccessChanged().catch(() => null);
+          reveal(editModset.id, "Changes saved.");
+        }} />}</DialogPresence>
 
-      {deleteModsetTarget && (
+      <DialogPresence>{deleteModsetTarget && (
         <Dialog title={`Delete modset ${deleteModsetTarget.name}`} onClose={() => setDeleteModsetId(null)}>
           <div className="dialog-form">
             <ResourceStatus state={loadState} label="modsets" />
@@ -203,7 +221,7 @@ export function ModsetManagement({
             </div>
           </div>
         </Dialog>
-      )}
+      )}</DialogPresence>
     </>
   );
 }
