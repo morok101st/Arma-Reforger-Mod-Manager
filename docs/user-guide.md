@@ -1,6 +1,6 @@
 # User guide
 
-This guide describes the **1.1.4** interface. See the [release notes](releases/1.1.4.md). Screenshots use fictional [demonstration data](screenshots.md).
+This guide describes the current development build. Since the [1.1.4 release](releases/1.1.4.md) it adds modset import, the light/dark switch in the header and the accent color for light mode. Screenshots use fictional [demonstration data](screenshots.md).
 
 ## ARMM version and release updates
 
@@ -27,7 +27,7 @@ Versions are normalized (including a leading v), compared as parsed versions whe
 
 ### Reviewing mod updates
 
-In Overview, **Review updates** appears next to **Export modset** when you can edit the active modset and at least one installed mod has a newer known version that can be changed there.
+**Review updates** sits next to **Export modset** on the overview and on mod pages. It is available when you can edit the active modset and at least one installed mod has a newer known version that can be changed there; otherwise it is disabled.
 
 1. Open **Review updates** to compare each installed version with its target version.
 2. Leave the updates you want selected. Clear individual checkboxes or use **Deselect all** and pick the mods you want.

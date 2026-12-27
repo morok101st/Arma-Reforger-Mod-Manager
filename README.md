@@ -34,13 +34,13 @@ It stores mod data per user-owned modset, regularly refreshes Workshop metadata,
 
 ## Using the interface
 
-- **Workspace:** the active modset selector, Export modset and Add mod sit above the overview or selected mod. The desktop mod browser contains search, status filters and sorting; on phones it opens as a drawer.
+- **Workspace:** the active modset selector, Review updates, Export modset and Add mod sit above the overview or selected mod. The desktop mod browser contains search, status filters and sorting; on phones it opens as a drawer.
 - **ARMM release information:** the mod sidebar shows the running build and a GitHub link. Administrators see a release notes link when a newer stable version is available. See [ARMM version and release updates](docs/user-guide.md#armm-version-and-release-updates).
-- **Overview:** Version health distinguishes Up to date, Update available, No installed version and No latest version. Selecting a category filters the browser. Needs attention lists updates and missing latest versions; mods without an installed version are intentionally neutral. Export order and the paged modset Changelog are collapsible.
-- **Review updates:** Open the preview beside **Export modset**, review the old and new versions, and confirm only the selected updates. [Reviewing mod updates](docs/user-guide.md#reviewing-mod-updates).
+- **Overview:** Version health distinguishes Up to date, Update available, No installed version and No latest version. Selecting a category filters the browser. Needs attention lists updates and missing latest versions; mods without an installed version are intentionally neutral. Export order and the paged Modset changes are collapsible.
+- **Review updates:** Open the preview beside **Export modset** on the overview or a mod page, review the old and new versions, and confirm only the selected updates. [Reviewing mod updates](docs/user-guide.md#reviewing-mod-updates).
 - **Mod details:** copy the Workshop ID, compare installed/latest versions, check updates, choose a known installed version, inspect dependencies/Required by, or copy a single JSON entry when an installed version exists. Running manual checks remain visible after reload and in other tabs.
-- **Modsets:** search by name or owner and open a modset from its name. Edit combines its name and group permissions. Edit, Export, Duplicate and Delete are grouped in the additional actions menu. Copies start private without group grants or webhook scope membership. The last remaining modset is protected.
-- **Administration:** administrators have separate Users, Groups, Discord and Audit log sections, plus **Sync access** for creating sync access through a wizard and managing saved configurations as rows. Groups lists directly granted modsets with Read or Write access. Audit log rows expand to show saved details. The user editor saves role, account status, memberships and an optional password together. Personal Account settings, theme switching and Sign out are in the account menu; regular users see Settings instead of Administration.
+- **Modsets:** search by name or owner and open a modset from its name. **Import modset** creates one from a pasted export after checking every mod. Edit combines its name and group permissions. Edit, Export, Duplicate and Delete are grouped in the additional actions menu. Copies start private without group grants or webhook scope membership. The last remaining modset is protected.
+- **Administration:** administrators have separate Users, Groups, Discord and Audit log sections, plus **Sync access** for creating sync access through a wizard and managing saved configurations as rows. Groups lists directly granted modsets with Read or Write access. Audit log rows expand to show saved details. The user editor saves role, account status, memberships and an optional password together. A switch next to the account menu changes between light and dark mode. The account menu contains Account settings (including the accent color for light mode) and Sign out; regular users see Settings instead of Administration.
 - **Navigation and recovery:** copied URLs, reload and browser Back/Forward retain the selected view/modset/mod. Failed reads show an error and Retry rather than misleading empty lists. Successful writes are not repeated when a following list reload fails. Dialogs and selects support keyboard navigation and retain drafts after errors.
 
 See the [user guide](docs/user-guide.md) for permissions, keyboard controls, URL examples and daily workflows.
@@ -87,6 +87,7 @@ Base path behind the frontend proxy: `/api`
 - `GET /api/auth/me`
 - `PATCH /api/auth/password`
 - `PATCH /api/auth/theme`
+- `PATCH /api/auth/accent` (`green` or `blue`, light mode)
 - `GET/POST/PATCH/DELETE /api/mods...`
 - `PATCH /api/mods/{mod_id}?deactivate_orphan_dependencies=true`
 - `DELETE /api/mods/{mod_id}?deactivate_orphan_dependencies=true`
@@ -95,6 +96,7 @@ Base path behind the frontend proxy: `/api`
 - `GET /api/refresh-jobs` (latest job status per tracked mod in the selected modset)
 - `POST /api/refresh` (manual bulk check of the selected modset)
 - `GET/POST/PATCH/DELETE /api/modsets...`
+- `POST /api/modsets/import/validate`, `GET /api/modsets/import/name-available`, `POST /api/modsets/import`
 - `POST /api/modsets/{modset_id}/activate`
 - `POST /api/modsets/{modset_id}/duplicate`
 - `PUT /api/modsets/{modset_id}/export-order` (complete ordered `mod_ids` list)

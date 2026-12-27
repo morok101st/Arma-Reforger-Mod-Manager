@@ -1,6 +1,6 @@
 # API and automation
 
-This page describes **0.2.8**; see [release scope](changes-since-0.2.7.md). The authenticated OpenAPI schema at `/api/openapi.json` is the exhaustive route and payload reference for the deployed build.
+This page describes the current development build. The authenticated OpenAPI schema at `/api/openapi.json` is the exhaustive route and payload reference for the deployed build.
 
 ## Authentication and permissions
 
@@ -15,6 +15,10 @@ curl --fail-with-body --cookie cookies.txt   'https://armm.example.com/api/mods?
 ```
 
 Use explicit `modset_id` for automation so another tab cannot change the intended context. Read/export/job-status requires read access; mod edits and refresh requests require write access; source-modset deletion and grant management require owner/admin access. Inaccessible modsets return 404; read-only writes return 403; invalid/disabled sessions return 401. A service account is an ordinary account with group grants, not a special API-token identity.
+
+## Appearance
+
+`PATCH /api/auth/theme` with `{ "theme_preference": "dark" }` or `"light"`, and `PATCH /api/auth/accent` with `{ "accent_color": "green" }` or `"blue"`, store the signed-in user's choice. The accent color applies to light mode only. `GET /api/auth/me` returns both.
 
 ## Individual manual checks
 

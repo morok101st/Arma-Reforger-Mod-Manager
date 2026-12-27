@@ -1,6 +1,6 @@
 # ARMM documentation
 
-These pages describe **1.1.4**. Deployment examples select `1.1.4`. See the [release notes](releases/1.1.4.md) and [upgrade guide](upgrading.md).
+These pages describe the current development build, which is ahead of **1.1.4**. Deployment examples select `1.1.4`. See the [release notes](releases/1.1.4.md) and [upgrade guide](upgrading.md).
 
 | Task | Reference |
 | --- | --- |
