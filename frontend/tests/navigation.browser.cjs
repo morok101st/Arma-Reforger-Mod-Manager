@@ -49,6 +49,7 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
     const mod = (id, set) => ({
       id,
       name: `${set === 1 ? "Operations" : "Reserve"} ${id}`,
+      size: id === "ABC" ? "1.2 KB" : "987.65 MB",
       current_version: installedVersions.get(`${set}:${id}`) ?? "1.0",
       latest_version: latestVersions.get(`${set}:${id}`) ?? "2.0",
       status: installedVersions.get(`${set}:${id}`) === (latestVersions.get(`${set}:${id}`) ?? "2.0")
@@ -569,7 +570,25 @@ const baseUrl = (process.env.ARMM_TEST_URL || "http://127.0.0.1:4178").replace(
       assert.equal(await dialog.getByRole("checkbox").count(), 1);
       assert.equal(await def.isChecked(), true);
       await dialog.getByRole("button", { name: "Update 1 mod", exact: true }).click();
-      await button.waitFor({state: "hidden"});
+      await dialog.waitFor({state: "hidden"});
+      assert(await button.isDisabled());
+    });
+    await test("mod details keep metadata aligned and review updates for the whole modset", async ({page, start}) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await start("?modset=1&mod=ABC");
+      const lastChecked = page.locator(".mod-header-metadata").getByText("Last checked", { exact: true });
+      const position = () => lastChecked.evaluate(el => el.getBoundingClientRect().left);
+      const left = await position();
+      await page.getByRole("button", { name: /Operations DEF/ }).click();
+      await page.getByRole("heading", { name: "Operations DEF" }).waitFor();
+      assert.equal(await position(), left);
+      await page.getByRole("button", { name: "Review updates" }).click();
+      const dialog = page.getByRole("dialog", { name: "Review updates" });
+      assert.equal(await dialog.getByRole("checkbox").count(), 2);
+      await dialog.getByRole("button", { name: "Update 2 mods" }).click();
+      await page.getByText("2 mods updated.", { exact: true }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("mod"), "DEF");
+      assert(await page.getByRole("button", { name: "Review updates" }).isDisabled());
     });
     for (const width of [1440, 390]) {
       await test(`version feedback stays in place and changelog toggles at ${width}px`, async f => {

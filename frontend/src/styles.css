@@ -2005,8 +2005,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 }
 .workspace-actions { display: flex; flex-wrap: wrap; max-width: 100%; gap: 8px; margin-inline-start: auto; }
 .workspace-actions button { white-space: nowrap; }
-.workspace-actions .review-updates-button,
-.workspace-actions .review-updates-button:hover { border-color: var(--md-sys-color-primary); }
+.workspace-actions .review-updates-button:enabled { border-color: var(--md-sys-color-primary); }
 
 .review-updates-form > :is(p, button) { margin: 0; }
 .review-updates-form > .secondary-button { justify-self: start; }
@@ -2369,6 +2368,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .mod-detail-header > div:first-child { flex: 1 1 340px; }
 .mod-header-metadata { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 16px 0 0; }
 .mod-header-metadata > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.mod-header-metadata > div:nth-child(-n+2) { flex: 0 1 6rem; }
 .mod-header-metadata dt { color: var(--md-sys-color-on-surface-variant); font-size: 14px; }
 .mod-header-metadata dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-width: 1200px) { .mod-detail-header > div:first-child { flex-basis: auto; } }

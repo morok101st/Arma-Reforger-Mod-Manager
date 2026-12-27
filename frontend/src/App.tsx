@@ -238,16 +238,18 @@ export function App() {
               onChange={id => { if (id) { handleActivateModset(id); } }} disabled={actions.loading || !modsetsReady || !modsets.modsets.length} ariaLabel="Active modset" /></label>
           </div>
           <div className="workspace-actions">
-            {view.showDashboard && canEdit && activeModset && updateCandidates.length > 0 &&
-              <button className="secondary-button compact review-updates-button" type="button" disabled={actions.loading}
-                onClick={() => { setUpdateNotice(null); setReviewModsetId(activeModset.id); }}>
-                <RefreshCw size={16} /> Review updates
-              </button>}
+            <button className="secondary-button compact review-updates-button" type="button"
+              disabled={!canEdit || actions.loading || !updateCandidates.length}
+              title={activeModset && !activeModset.can_edit ? "You need write access to update mods."
+                : canEdit && !updateCandidates.length ? "No updates available for this modset." : undefined}
+              onClick={() => { if (activeModset) { setUpdateNotice(null); setReviewModsetId(activeModset.id); } }}>
+              <RefreshCw size={16} /> Review updates
+            </button>
             <button className="secondary-button compact" type="button" disabled={!modsetsReady || !modsReady || !activeModset || actions.loading} onClick={() => activeModset && actions.exportModset(activeModset.id, activeModset.name).catch(() => null)}><Download size={16} /> Export modset</button>
             <button className="primary-button compact" type="button" disabled={!canEdit || actions.loading} title={activeModset && !activeModset.can_edit ? "You need write access to add mods." : undefined} onClick={handleShowAddMod}><Plus size={16} /> Add mod</button>
           </div>
         </header>}
-        <DialogPresence>{view.showDashboard && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
+        <DialogPresence>{canEdit && activeModset && reviewModsetId === activeModset.id && <ReviewUpdatesDialog
           modsetName={activeModset.name}
           parentName={activeModset.parent_modset_name}
           inheritedCount={mods.mods.filter(mod => mod.status === "UPDATE_AVAILABLE" && mod.parent_modset_id).length}
@@ -264,7 +266,7 @@ export function App() {
             return result;
           }}
         />}</DialogPresence>
-        {view.showDashboard && updateNotice && updateNotice.modsetId === activeModset?.id &&
+        {updateNotice && updateNotice.modsetId === activeModset?.id &&
           <p className="muted" role="status">{updateNotice.count === 1 ? "1 mod updated." : `${updateNotice.count} mods updated.`}</p>}
         {actions.exportNotice && !view.showUserAdmin && <p className="muted" role="status">{actions.exportNotice}</p>}
         {actions.error && !view.showModsetAdmin && !view.showUserAdmin && <p className="error-box" role="alert">{actions.error}</p>}
